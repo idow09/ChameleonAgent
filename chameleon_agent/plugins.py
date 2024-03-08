@@ -1,0 +1,65 @@
+from chameleon_agent.plugin import plugin
+
+
+@plugin
+def partner(query: str):
+    """
+    Partner agent. Can do internet research, meeting preparation, simple question answering...
+    :param query: user query
+    """
+    pass
+
+
+@plugin
+def meeting_preparation(person: str, date: str):
+    """
+    Prepare the user for a meeting.
+    :param person: person to meet
+    :param date: date of the meeting
+    """
+    pass
+
+
+@plugin
+def internet_research(query: str):
+    """
+    Do internet research.
+    :param query: user query
+    """
+    pass
+
+
+@plugin
+def simple_question_answering(query: str):
+    """
+    Answer simple questions.
+    :param query: user query
+    """
+    pass
+
+
+@plugin
+def generate_report():
+    """
+    Generates a report.
+    """
+    pass
+
+
+@plugin
+def finish(result: str):
+    """
+    Finishes a task
+    """
+    pass
+
+
+def get_plugins(task):
+    plugins = {
+        None: [partner],
+        "partner": [meeting_preparation, internet_research, simple_question_answering],
+        "meeting_preparation": [generate_report],
+    }[task]
+    if task is not None:
+        plugins.append(finish)
+    return plugins

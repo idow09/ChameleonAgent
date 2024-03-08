@@ -1,34 +1,27 @@
+from __future__ import annotations
+
+import json
 from dataclasses import dataclass
+
+from chameleon_agent.plugin import Plugin
+from chameleon_agent.plugins import get_plugins
+from chameleon_agent.utils import Singleton
+
+from chameleon_agent.openai_proxy import openai_chat
 
 
 def get_sys_msg(task, ctx):
-    if task is None:
-        return "You can chat or call your partner"
-    sys_msg = {"partner": "You can do everything.\n", "meeting_prep": "You can prepare the user for a meeting.\n"}[task]
+    sys_msg = {
+        None: "You are an AI agent. You have a partner agent. Your job is simple chitchat and your partner is responsible for complex tasks such as internet research, simple question answering, and meeting preparation.\n",
+        "partner": "You can do everything.\n",
+        "meeting_prep": "You can prepare the user for a meeting.\n",
+    }[task]
+    if task is not None:
+        sys_msg += f"Your task is: {task}.\n"
     sys_msg += "Your context is:\n"
     for event in ctx:
         sys_msg += f"{event}\n"
-    sys_msg += f"Your task is: {task}.\n"
     return sys_msg
-
-
-def get_plugins(task):
-    if task is None:
-        return ["partner"]
-    return {
-        "partner": ["meeting_preparation", "internet_research", "simple_question_answering"],
-        "meeting_prep": ["generate_report"],
-    }[task] + ["finish"]
-
-
-class Singleton:
-    _instance = None
-
-    @classmethod
-    def get_instance(cls):
-        if cls._instance is None:
-            cls._instance = cls()
-        return cls._instance
 
 
 @dataclass
@@ -38,25 +31,68 @@ class Event:
 
 
 def get_context():
-    return EventManager.get_instance().history
+    return EventManager.get_instance().history[:-1]
 
 
-def call_agent(sys_msg, plugins, content):
-    prompt = [{"role": "assistant", "content": sys_msg}, {"role": "user", "content": content}]
+@dataclass
+class AgentResponse:
+    content: str
+
+    def __str__(self):
+        return self.content
+
+
+@dataclass
+class ToolCall:
+    tool_name: str
+    arguments: dict
+
+    def __str__(self):
+        return f"Call {self.tool_name} with: {json.dumps(self.arguments)}"
+
+
+def call_agent(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCall] | AgentResponse:
+    prompt = [
+        {"role": "system", "content": sys_msg},
+        {"role": "user", "name": event.name, "content": event.content},
+    ]
     print(f"Prompt: {prompt}")
     print(f"Plugins: {plugins}")
-    print(f"Content: {content}")
-    return "Agent result"
+    llm_response = openai_chat.create(
+        model="gpt-3.5-turbo",
+        messages=prompt,
+        tools=[plugin.as_openai_tool() for plugin in plugins],
+        tool_choice="auto",
+    )
+    response_msg = llm_response.choices[0].message
+    print(f"Completion: {response_msg}")
+    if response_msg.tool_calls:
+        return [
+            ToolCall(tool_call.function.name, json.loads(tool_call.function.arguments))
+            for tool_call in response_msg.tool_calls
+        ]
+    return AgentResponse(response_msg.content)
 
 
 class EventHandler:
     def handle_event(self, event: Event):
-        task = None  # todo: get task from task/state manager
+        raise NotImplementedError
+
+
+class AgentEventHandler(EventHandler):
+    def handle_event(self, event: Event):
+        global task
         ctx = get_context()
         sys_msg = get_sys_msg(task, ctx)
         plugins = get_plugins(task)
-        result = call_agent(sys_msg, plugins, event.content)
-        print(f"Further handling the result: {result}")
+        response = call_agent(sys_msg, plugins, event)
+        if isinstance(response, AgentResponse):
+            EventManager.get_instance().dispatch_event(Event("agent_response", str(response)))
+        else:
+            assert len(response) == 1
+            tool_call = response[0]
+            task = tool_call.tool_name
+            EventManager.get_instance().dispatch_event(Event("agent_tool_call", str(tool_call)))
 
 
 class EventManager(Singleton):
@@ -79,9 +115,21 @@ class EventManager(Singleton):
                 handler.handle_event(event)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     event_manager = EventManager.get_instance()
-    event_manager.add_handler("user_input", EventHandler())
+    event_manager.add_handler("user_input", AgentEventHandler())
+    event_manager.add_handler("", AgentEventHandler())
+    script = iter(
+        [
+            "Hi there!",
+            "What can you do?",
+            "I want to prepare for a meeting.",
+            "What is the capital of France?",
+            "I'm done.",
+        ]
+    )
+    task = None  # todo: get task from task/state manager
     while True:
-        user_input = input("Enter user input: ")
+        print("=====================================")
+        user_input = next(script)  # input("Enter user input: ")
         event_manager.dispatch_event(Event("user_input", user_input))
