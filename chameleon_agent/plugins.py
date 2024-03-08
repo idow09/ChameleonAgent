@@ -26,7 +26,9 @@ def internet_research(query: str):
     Do internet research.
     :param query: user query
     """
-    return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
+    if "population" in query:
+        return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
+    raise Exception("Couldn't find the answer online, sorry!")
 
 
 @plugin
@@ -35,7 +37,9 @@ def simple_question_answering(query: str):
     Answer simple questions.
     :param query: user query
     """
-    return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
+    if "population" in query:
+        return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
+    raise Exception("Couldn't find the answer online, sorry!")
 
 
 @plugin
@@ -47,9 +51,11 @@ def generate_report():
 
 
 @plugin
-def finish(result: str):
+def finish(task_name: str, result: str):
     """
     Finishes a task
+    :param task_name: name of the task that was finished
+    :param result: result of the task
     """
     pass
 

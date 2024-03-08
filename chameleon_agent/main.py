@@ -81,7 +81,7 @@ class EventHandler:
 
 
 def handle_with_agent(event):
-    task = TaskManager().task
+    task = TaskManager().tasks[0] if TaskManager().tasks else None
     ctx = get_context()
     sys_msg = get_sys_msg(task, ctx)
     plugins = get_plugins(task)
@@ -95,23 +95,29 @@ class GeneralEventHandler(EventHandler):
         if isinstance(response, AgentResponse):
             await EventManager().dispatch_event(Event("agent_response", str(response)))
         else:
-            assert len(response) == 1, "Only one tool call is supported"
-            tool_call = response[0]
-            if tool_call.tool_name == "finish":
-                finished_task = TaskManager().task
-                TaskManager().set_task(None)
-                result = tool_call.arguments["result"]
-                await EventManager().dispatch_event(
-                    Event("tool_result", json.dumps({"tool_name": finished_task, "result": result}))
-                )
-            elif tool_call.tool_name in SIMPLE_PLUGINS:
-                result = SIMPLE_PLUGINS[tool_call.tool_name](**tool_call.arguments)
-                await EventManager().dispatch_event(
-                    Event("tool_used", json.dumps({"call": str(tool_call), "result": result}))
-                )
-            else:
-                TaskManager().set_task(tool_call.tool_name)
-                await EventManager().dispatch_event(Event("agent_tool_call", str(tool_call)))
+            for tool_call in response:
+                if tool_call.tool_name == "finish":
+                    finished_task_name = tool_call.arguments["task_name"]
+                    result = tool_call.arguments["result"]
+                    TaskManager().tasks.remove(finished_task_name)
+                    await EventManager().dispatch_event(
+                        Event("tool_result", json.dumps({"tool_name": finished_task_name, "result": result}))
+                    )
+                elif tool_call.tool_name in SIMPLE_PLUGINS:
+                    EventManager().history.append(Event("tool_call", json.dumps(str(tool_call))))
+                    try:
+                        result = SIMPLE_PLUGINS[tool_call.tool_name](**tool_call.arguments)
+                        await EventManager().dispatch_event(
+                            Event("tool_result", json.dumps({"call": str(tool_call), "result": result}))
+                        )
+                    except Exception as e:
+                        await EventManager().dispatch_event(
+                            Event("tool_failed", json.dumps({"call": str(tool_call), "error": str(e)}))
+                        )
+                else:
+                    # Interactive plugin that requires the agent
+                    TaskManager().add_task(tool_call.tool_name)
+                    await EventManager().dispatch_event(Event("tool_call", str(tool_call)))
 
 
 class EventManager(metaclass=SingletonMeta):
@@ -141,13 +147,14 @@ class PrintEventHandler(EventHandler):
 
 
 class TaskManager(metaclass=SingletonMeta):
-    task: Optional[str]
+    tasks: list
 
     def __init__(self):
-        self.task = None
+        self.tasks = []
 
-    def set_task(self, task: Optional[str]):
-        self.task = task
+    def add_task(self, task: Optional[str]):
+        # push the task to the top of the stack
+        self.tasks.insert(0, task)
 
 
 async def main():
@@ -161,7 +168,6 @@ async def main():
             # "I want to prepare for a meeting with Daniel Gissin.",
         ]
     )
-    TaskManager().set_task(None)
     while True:
         # user_input = next(script)
         user_input = input("Enter user input: ")
