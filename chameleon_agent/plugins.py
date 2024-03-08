@@ -26,7 +26,7 @@ def internet_research(query: str):
     Do internet research.
     :param query: user query
     """
-    pass
+    return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
 
 
 @plugin
@@ -35,7 +35,7 @@ def simple_question_answering(query: str):
     Answer simple questions.
     :param query: user query
     """
-    pass
+    return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
 
 
 @plugin
@@ -52,6 +52,12 @@ def finish(result: str):
     Finishes a task
     """
     pass
+
+
+SIMPLE_PLUGINS = {
+    "internet_research": internet_research,
+    "simple_question_answering": simple_question_answering,
+}
 
 
 def get_plugins(task):

@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import dataclass
+from typing import Callable, Optional
+import termcolor
 
 from chameleon_agent.plugin import Plugin
-from chameleon_agent.plugins import get_plugins
-from chameleon_agent.utils import Singleton
+from chameleon_agent.plugins import get_plugins, SIMPLE_PLUGINS
+from chameleon_agent.utils import SingletonMeta
 
 from chameleon_agent.openai_proxy import openai_chat
 
@@ -31,7 +34,7 @@ class Event:
 
 
 def get_context():
-    return EventManager.get_instance().history[:-1]
+    return EventManager().history[:-1]
 
 
 @dataclass
@@ -56,8 +59,6 @@ def call_agent(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCa
         {"role": "system", "content": sys_msg},
         {"role": "user", "name": event.name, "content": event.content},
     ]
-    print(f"Prompt: {prompt}")
-    print(f"Plugins: {plugins}")
     llm_response = openai_chat.create(
         model="gpt-3.5-turbo",
         messages=prompt,
@@ -65,7 +66,7 @@ def call_agent(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCa
         tool_choice="auto",
     )
     response_msg = llm_response.choices[0].message
-    print(f"Completion: {response_msg}")
+    print(termcolor.colored(f"LLM call: {response_msg}", "green", force_color=True), flush=True)
     if response_msg.tool_calls:
         return [
             ToolCall(tool_call.function.name, json.loads(tool_call.function.arguments))
@@ -75,61 +76,97 @@ def call_agent(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCa
 
 
 class EventHandler:
-    def handle_event(self, event: Event):
+    async def handle_event(self, event: Event):
         raise NotImplementedError
 
 
-class AgentEventHandler(EventHandler):
-    def handle_event(self, event: Event):
-        global task
-        ctx = get_context()
-        sys_msg = get_sys_msg(task, ctx)
-        plugins = get_plugins(task)
-        response = call_agent(sys_msg, plugins, event)
+def handle_with_agent(event):
+    task = TaskManager().task
+    ctx = get_context()
+    sys_msg = get_sys_msg(task, ctx)
+    plugins = get_plugins(task)
+    response = call_agent(sys_msg, plugins, event)
+    return response
+
+
+class GeneralEventHandler(EventHandler):
+    async def handle_event(self, event: Event):
+        response = handle_with_agent(event)
         if isinstance(response, AgentResponse):
-            EventManager.get_instance().dispatch_event(Event("agent_response", str(response)))
+            await EventManager().dispatch_event(Event("agent_response", str(response)))
         else:
-            assert len(response) == 1
+            assert len(response) == 1, "Only one tool call is supported"
             tool_call = response[0]
-            task = tool_call.tool_name
-            EventManager.get_instance().dispatch_event(Event("agent_tool_call", str(tool_call)))
+            if tool_call.tool_name == "finish":
+                finished_task = TaskManager().task
+                TaskManager().set_task(None)
+                result = tool_call.arguments["result"]
+                await EventManager().dispatch_event(
+                    Event("tool_result", json.dumps({"tool_name": finished_task, "result": result}))
+                )
+            elif tool_call.tool_name in SIMPLE_PLUGINS:
+                result = SIMPLE_PLUGINS[tool_call.tool_name](**tool_call.arguments)
+                await EventManager().dispatch_event(
+                    Event("tool_used", json.dumps({"call": str(tool_call), "result": result}))
+                )
+            else:
+                TaskManager().set_task(tool_call.tool_name)
+                await EventManager().dispatch_event(Event("agent_tool_call", str(tool_call)))
 
 
-class EventManager(Singleton):
-    handlers: dict[str, list[EventHandler]]
+class EventManager(metaclass=SingletonMeta):
+    handlers: list[tuple[Callable, EventHandler]]
     history: list[Event]
 
     def __init__(self):
         self.history = []
-        self.handlers = {}
+        self.handlers = []
 
-    def add_handler(self, event_name, handler):
-        if event_name not in self.handlers:
-            self.handlers[event_name] = []
-        self.handlers[event_name].append(handler)
+    def add_handler(self, cond: Callable, handler: EventHandler):
+        self.handlers.append((cond, handler))
 
-    def dispatch_event(self, event: Event):
+    async def dispatch_event(self, event: Event):
         self.history.append(event)
-        if event.name in self.handlers:
-            for handler in self.handlers[event.name]:
-                handler.handle_event(event)
+        for cond, handler in self.handlers:
+            if cond(event):
+                await handler.handle_event(event)
 
 
-if __name__ == "__main__":
-    event_manager = EventManager.get_instance()
-    event_manager.add_handler("user_input", AgentEventHandler())
-    event_manager.add_handler("", AgentEventHandler())
+class PrintEventHandler(EventHandler):
+    async def handle_event(self, event: Event):
+        if event.name == "agent_response":
+            print(termcolor.colored(f"Agent response: {event.content}", "red", force_color=True), flush=True)
+        else:
+            print(termcolor.colored(str(event), "cyan", force_color=True), flush=True)
+
+
+class TaskManager(metaclass=SingletonMeta):
+    task: Optional[str]
+
+    def __init__(self):
+        self.task = None
+
+    def set_task(self, task: Optional[str]):
+        self.task = task
+
+
+async def main():
+    event_manager = EventManager()
+    event_manager.add_handler(lambda ev: True, PrintEventHandler())
+    event_manager.add_handler(lambda ev: ev.name != "agent_response", GeneralEventHandler())
     script = iter(
         [
             "Hi there!",
-            "What can you do?",
-            "I want to prepare for a meeting.",
-            "What is the capital of France?",
-            "I'm done.",
+            "What is the current population of New York City?",
+            # "I want to prepare for a meeting with Daniel Gissin.",
         ]
     )
-    task = None  # todo: get task from task/state manager
+    TaskManager().set_task(None)
     while True:
-        print("=====================================")
-        user_input = next(script)  # input("Enter user input: ")
-        event_manager.dispatch_event(Event("user_input", user_input))
+        # user_input = next(script)
+        user_input = input("Enter user input: ")
+        await event_manager.dispatch_event(Event("user_input", user_input))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
