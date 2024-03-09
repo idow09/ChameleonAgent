@@ -2,9 +2,9 @@ from chameleon_agent.plugin import plugin
 
 
 @plugin
-def partner(query: str):
+def root_agent(query: str):
     """
-    Partner agent. Can do internet research, meeting preparation, simple question answering...
+    Root agent. Can do internet research, meeting preparation, simple question answering...
     :param query: user query
     """
     pass
@@ -68,8 +68,8 @@ SIMPLE_PLUGINS = {
 
 def get_plugins(task):
     plugins = {
-        None: [partner],
-        "partner": [meeting_preparation, internet_research, simple_question_answering],
+        None: [root_agent],
+        "root_agent": [meeting_preparation, internet_research, simple_question_answering],
         "meeting_preparation": [generate_report],
     }[task]
     if task is not None:
