@@ -5,13 +5,13 @@ import inspect
 import json
 import sys
 from dataclasses import dataclass
-from typing import Optional
 
 from chameleon_agent.events import Event, EventHandler, EventManager, PrintEventHandler
 from chameleon_agent.plugin import Plugin
 from chameleon_agent.plugins import get_plugins, SIMPLE_PLUGINS
 from chameleon_agent.prompts.prompt_provider import get_sys_msg
-from chameleon_agent.utils import SingletonMeta, colorify
+from chameleon_agent.task_manager import TaskManager
+from chameleon_agent.utils import colorify
 
 from chameleon_agent.openai_proxy import openai_chat
 
@@ -116,22 +116,6 @@ class GeneralEventHandler(EventHandler):
                     # Interactive plugin that requires the agent
                     TaskManager().push_task(tool_call.tool_name)
                     await EventManager().dispatch_event(Event("tool_call", str(tool_call)))
-
-
-class TaskManager(metaclass=SingletonMeta):
-    _tasks: list
-
-    def __init__(self):
-        self._tasks = []
-
-    def current_task(self):
-        return self._tasks[0] if self._tasks else None
-
-    def push_task(self, task: Optional[str]):
-        self._tasks.insert(0, task)
-
-    def pop_task(self):
-        return self._tasks.pop(0)
 
 
 async def ainput(string: str) -> str:
