@@ -2,9 +2,7 @@ import asyncio
 from dataclasses import dataclass
 from typing import Callable
 
-import termcolor
-
-from chameleon_agent.utils import SingletonMeta
+from chameleon_agent.utils import SingletonMeta, colorify
 
 
 @dataclass
@@ -37,6 +35,6 @@ class EventManager(metaclass=SingletonMeta):
 
 class PrintEventHandler(EventHandler):
     async def handle_event(self, event: Event):
-        print(termcolor.colored(str(event), "magenta", force_color=True), flush=True)
+        print(colorify(str(event), "magenta"), flush=True)
         if event.name == "agent_response":
-            print(termcolor.colored(f"Agent response: {event.content}", "red", force_color=True), flush=True)
+            print(colorify(f"Agent response: {event.content}", "red"), flush=True)

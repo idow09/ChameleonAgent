@@ -1,3 +1,6 @@
+import termcolor
+
+
 class SingletonMeta(type):
     _instances = {}
 
@@ -6,3 +9,7 @@ class SingletonMeta(type):
             instance = super().__call__(*args, **kwargs)
             cls._instances[cls] = instance
         return cls._instances[cls]
+
+
+def colorify(text, color):
+    return termcolor.colored(text, color)

@@ -6,13 +6,12 @@ import json
 import sys
 from dataclasses import dataclass
 from typing import Optional
-import termcolor
 
 from chameleon_agent.events import Event, EventHandler, EventManager, PrintEventHandler
 from chameleon_agent.plugin import Plugin
 from chameleon_agent.plugins import get_plugins, SIMPLE_PLUGINS
 from chameleon_agent.prompts.prompt_provider import get_sys_msg
-from chameleon_agent.utils import SingletonMeta
+from chameleon_agent.utils import SingletonMeta, colorify
 
 from chameleon_agent.openai_proxy import openai_chat
 
@@ -53,9 +52,7 @@ def call_llm(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCall
     )
     response_msg = llm_response.choices[0].message
     print(
-        termcolor.colored(
-            f"Current Task: {TaskManager().current_task()} | LLM call: {response_msg}", "light_grey", force_color=True
-        ),
+        colorify(f"Current Task: {TaskManager().current_task()} | LLM call: {response_msg}", "light_grey"),
         flush=True,
     )
     if response_msg.tool_calls:
@@ -76,13 +73,13 @@ def trigger_agent(event):
 
 
 def handle_command(event):
-    print(termcolor.colored("Command detected", "yellow", force_color=True))
+    print(colorify("Command detected", "yellow"))
     command = event.content[1:]
     if command == "context":
-        print(termcolor.colored("Context:", "yellow", force_color=True))
+        print(colorify("Context:", "yellow"))
         print(get_context())
     else:
-        print(termcolor.colored("Unknown command", "yellow", force_color=True))
+        print(colorify("Unknown command", "yellow"))
     EventManager().history.pop()
 
 
@@ -144,7 +141,7 @@ async def ainput(string: str) -> str:
 
 async def input_stream():
     while True:
-        user_input = await ainput(termcolor.colored("Enter user input: ", "light_green", force_color=True))
+        user_input = await ainput(colorify("Enter user input: ", "light_green"))
         await EventManager().dispatch_event(Event("user_input", user_input))
 
 
@@ -161,7 +158,7 @@ async def main():
     )
     while True:
         # user_input = next(script)
-        user_input = input(termcolor.colored("Enter user input: ", "light_green", force_color=True))
+        user_input = input(colorify("Enter user input: ", "light_green"))
         await event_manager.dispatch_event(Event("user_input", user_input))
 
 
