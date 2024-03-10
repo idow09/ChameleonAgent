@@ -1,0 +1,52 @@
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+
+from chameleon_agent.events import Event
+from chameleon_agent.openai_proxy import openai_chat
+from chameleon_agent.plugin import Plugin
+from chameleon_agent.task_manager import TaskManager
+from chameleon_agent.utils import colorify
+
+
+@dataclass
+class AgentResponse:
+    content: str
+
+    def __str__(self):
+        return self.content
+
+
+@dataclass
+class ToolCall:
+    tool_name: str
+    arguments: dict
+
+    def __str__(self):
+        return f"Call {self.tool_name} with: {json.dumps(self.arguments)}"
+
+
+def call_llm(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCall] | AgentResponse:
+    prompt = [
+        {"role": "system", "content": sys_msg},
+        {"role": "user", "name": event.name, "content": event.content},
+    ]
+    llm_response = openai_chat.create(
+        # model="gpt-3.5-turbo",
+        model="gpt-4-0125-preview",
+        messages=prompt,
+        tools=[plugin.as_openai_tool() for plugin in plugins],
+        tool_choice="auto",
+    )
+    response_msg = llm_response.choices[0].message
+    print(
+        colorify(f"Current Task: {TaskManager().current_task()} | LLM call: {response_msg}", "light_grey"),
+        flush=True,
+    )
+    if response_msg.tool_calls:
+        return [
+            ToolCall(tool_call.function.name, json.loads(tool_call.function.arguments))
+            for tool_call in response_msg.tool_calls
+        ]
+    return AgentResponse(response_msg.content)
