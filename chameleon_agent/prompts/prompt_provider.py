@@ -73,7 +73,7 @@ def get_sys_msg(task: str, ctx: str):
             json.dumps(USER_PREFERENCES),
         ]
     )
-    if task is not None:
-        sys_msg += f"Current task: {task}.\n"
+    # if task is not None:
+    #     sys_msg += f"Current task: {task}.\n"
     sys_msg += f"Current context:\n{ctx}\n"
     return sys_msg

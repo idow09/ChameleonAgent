@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
+import sys
 from dataclasses import dataclass
 from typing import Optional
 import termcolor
@@ -37,19 +39,25 @@ class ToolCall:
         return f"Call {self.tool_name} with: {json.dumps(self.arguments)}"
 
 
-def call_agent(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCall] | AgentResponse:
+def call_llm(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCall] | AgentResponse:
     prompt = [
         {"role": "system", "content": sys_msg},
         {"role": "user", "name": event.name, "content": event.content},
     ]
     llm_response = openai_chat.create(
-        model="gpt-3.5-turbo",
+        # model="gpt-3.5-turbo",
+        model="gpt-4-0125-preview",
         messages=prompt,
         tools=[plugin.as_openai_tool() for plugin in plugins],
         tool_choice="auto",
     )
     response_msg = llm_response.choices[0].message
-    print(termcolor.colored(f"LLM call: {response_msg}", "light_grey", force_color=True), flush=True)
+    print(
+        termcolor.colored(
+            f"Current Task: {TaskManager().current_task()} | LLM call: {response_msg}", "light_grey", force_color=True
+        ),
+        flush=True,
+    )
     if response_msg.tool_calls:
         return [
             ToolCall(tool_call.function.name, json.loads(tool_call.function.arguments))
@@ -58,12 +66,12 @@ def call_agent(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCa
     return AgentResponse(response_msg.content)
 
 
-def handle_with_agent(event):
-    task = TaskManager().tasks[0] if TaskManager().tasks else None
+def trigger_agent(event):
+    task = TaskManager().current_task()
     ctx = get_context()
     sys_msg = get_sys_msg(task, ctx)
     plugins = get_plugins(task)
-    response = call_agent(sys_msg, plugins, event)
+    response = call_llm(sys_msg, plugins, event)
     return response
 
 
@@ -83,7 +91,7 @@ class GeneralEventHandler(EventHandler):
         if event.name == "user_input" and event.content.startswith("~"):
             handle_command(event)
             return
-        response = handle_with_agent(event)
+        response = trigger_agent(event)
         if isinstance(response, AgentResponse):
             await EventManager().dispatch_event(Event("agent_response", str(response)))
         else:
@@ -91,37 +99,53 @@ class GeneralEventHandler(EventHandler):
                 if tool_call.tool_name == "finish":
                     finished_task_name = tool_call.arguments["task_name"]
                     result = tool_call.arguments["result"]
-                    # TaskManager().tasks.remove(finished_task_name)
-                    TaskManager().tasks.pop(0)
+                    # TaskManager()._tasks.remove(finished_task_name)
+                    TaskManager().pop_task()
                     await EventManager().dispatch_event(
                         Event("tool_result", json.dumps({"tool_name": finished_task_name, "result": result}))
                     )
                 elif tool_call.tool_name in SIMPLE_PLUGINS:
                     EventManager().history.append(Event("tool_call", json.dumps(str(tool_call))))
-                    try:
-                        result = SIMPLE_PLUGINS[tool_call.tool_name](**tool_call.arguments)
+                    tool = SIMPLE_PLUGINS[tool_call.tool_name]
+                    is_async = inspect.iscoroutinefunction(tool)
+                    if is_async:
+                        await tool(**tool_call.arguments)
+                    else:
+                        result = tool(**tool_call.arguments)
                         await EventManager().dispatch_event(
                             Event("tool_result", json.dumps({"call": str(tool_call), "result": result}))
                         )
-                    except Exception as e:
-                        await EventManager().dispatch_event(
-                            Event("tool_failed", json.dumps({"call": str(tool_call), "error": str(e)}))
-                        )
                 else:
                     # Interactive plugin that requires the agent
-                    TaskManager().add_task(tool_call.tool_name)
+                    TaskManager().push_task(tool_call.tool_name)
                     await EventManager().dispatch_event(Event("tool_call", str(tool_call)))
 
 
 class TaskManager(metaclass=SingletonMeta):
-    tasks: list
+    _tasks: list
 
     def __init__(self):
-        self.tasks = []
+        self._tasks = []
 
-    def add_task(self, task: Optional[str]):
-        # push the task to the top of the stack
-        self.tasks.insert(0, task)
+    def current_task(self):
+        return self._tasks[0] if self._tasks else None
+
+    def push_task(self, task: Optional[str]):
+        self._tasks.insert(0, task)
+
+    def pop_task(self):
+        return self._tasks.pop(0)
+
+
+async def ainput(string: str) -> str:
+    await asyncio.to_thread(sys.stdout.write, f"{string} ")
+    return await asyncio.to_thread(sys.stdin.readline)
+
+
+async def input_stream():
+    while True:
+        user_input = await ainput(termcolor.colored("Enter user input: ", "light_green", force_color=True))
+        await EventManager().dispatch_event(Event("user_input", user_input))
 
 
 async def main():
@@ -142,4 +166,11 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    event_manager = EventManager()
+    event_manager.add_handler(lambda ev: ev.name != "agent_response", GeneralEventHandler())
+    event_manager.add_handler(lambda ev: True, PrintEventHandler())
+
+    try:
+        asyncio.get_event_loop().run_until_complete(asyncio.wait([input_stream()]))
+    except KeyboardInterrupt:
+        quit()

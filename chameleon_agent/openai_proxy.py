@@ -45,7 +45,13 @@ class OpenAIProxy:
                 f"attempt {details['tries']}/{MAX_TRIES}"
             )
 
-        backoff_wrapper = backoff.on_exception(backoff.expo, Exception, max_tries=MAX_TRIES, on_backoff=log_details)
+        backoff_wrapper = backoff.on_exception(
+            backoff.expo,
+            Exception,
+            max_tries=MAX_TRIES,
+            on_backoff=log_details,
+            giveup=lambda e: isinstance(e, openai.BadRequestError),
+        )
 
         @functools.wraps(attr)
         def wrapped(*args, **kwargs):

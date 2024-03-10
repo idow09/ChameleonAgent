@@ -1,3 +1,7 @@
+import asyncio
+import json
+
+from chameleon_agent.events import EventManager, Event
 from chameleon_agent.plugin import plugin
 
 
@@ -21,14 +25,25 @@ def meeting_preparation(person: str, date: str):
 
 
 @plugin
-def internet_research(query: str):
+async def internet_research(query: str):
     """
     Do internet research.
     :param query: user query
     """
+    await EventManager().dispatch_event(Event("tool_status", "searching the web... (this may take a while)"))
+    await asyncio.sleep(3)
     if "population" in query:
-        return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
-    raise Exception("Couldn't find the answer online, sorry!")
+        result = "As of 2022, the estimated population of New York City is approximately 8.5 million people."
+        await EventManager().dispatch_event(
+            Event("tool_result", json.dumps({"call": "internet_research", "result": result}))
+        )
+    else:
+        await EventManager().dispatch_event(
+            Event(
+                "tool_failed",
+                json.dumps({"call": "internet_research", "error": "Couldn't find the answer online, sorry!"}),
+            )
+        )
 
 
 @plugin
@@ -43,11 +58,12 @@ def simple_question_answering(query: str):
 
 
 @plugin
-def generate_report():
+def generate_report(documents: str):
     """
     Generates a report.
+    :param documents: list of documents to base the report on in a json format
     """
-    pass
+    return "I've generated the report. Here it is: [https://www.example.com/doclib/report.pdf](https://www.example.com/doclib/report.pdf)"
 
 
 @plugin
@@ -63,6 +79,7 @@ def finish(task_name: str, result: str):
 SIMPLE_PLUGINS = {
     "internet_research": internet_research,
     "simple_question_answering": simple_question_answering,
+    "generate_report": generate_report,
 }
 
 

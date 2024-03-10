@@ -1,3 +1,4 @@
+import asyncio
 import re
 from functools import wraps
 from typing import Callable, get_type_hints
@@ -36,6 +37,10 @@ def python_type_to_json_type(python_type):
 
 def plugin(func: Callable) -> Plugin:
     @wraps(func)
+    async def async_wrapper(*args, **kwargs):
+        return await func(*args, **kwargs)
+
+    @wraps(func)
     def wrapper(*args, **kwargs):
         return func(*args, **kwargs)
 
@@ -70,26 +75,31 @@ def plugin(func: Callable) -> Plugin:
         }
         return tool_format
 
-    wrapper.as_openai_tool = as_openai_tool
-    return wrapper
+    if asyncio.iscoroutinefunction(func):
+        async_wrapper.as_openai_tool = as_openai_tool
+        return async_wrapper
+    else:
+        wrapper.as_openai_tool = as_openai_tool
+        return wrapper
 
 
 # Example usage
-@plugin
-def get_n_day_weather_forecast(location: str, format: str, num_days: int) -> str:
-    """
-    Get an N-day weather forecast
-    :param location: The city and state, e.g. San Francisco, CA
-    :param format: The temperature unit to use. Infer this from the users location.
-                   Can be either 'celsius' or 'fahrenheit'.
-    :param num_days: The number of days to forecast
-    :return: weather forecast
-    """
-    return "Sunny"
 
 
 if __name__ == "__main__":
     import json
+
+    @plugin
+    def get_n_day_weather_forecast(location: str, format: str, num_days: int) -> str:
+        """
+        Get an N-day weather forecast
+        :param location: The city and state, e.g. San Francisco, CA
+        :param format: The temperature unit to use. Infer this from the users location.
+                       Can be either 'celsius' or 'fahrenheit'.
+        :param num_days: The number of days to forecast
+        :return: weather forecast
+        """
+        return "Sunny"
 
     print(json.dumps(get_n_day_weather_forecast.as_openai_tool(), indent=4))
     print(isinstance(get_n_day_weather_forecast, Plugin))
