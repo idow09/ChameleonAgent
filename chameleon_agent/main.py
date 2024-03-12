@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-import inspect
 import json
 import sys
 
 from chameleon_agent.events import Event, EventHandler, EventManager, PrintEventHandler
 from chameleon_agent.llm import AgentResponse, call_llm
-from chameleon_agent.plugins import get_plugins, SIMPLE_PLUGINS
+from chameleon_agent.plugin import PluginRegistry
+from chameleon_agent.plugins import get_plugins
 from chameleon_agent.prompts.prompt_provider import get_sys_msg
 from chameleon_agent.task_manager import TaskManager
 from chameleon_agent.utils import colorify
@@ -38,7 +38,7 @@ def handle_command(event):
     EventManager().history.pop()
 
 
-class GeneralEventHandler(EventHandler):
+class MainEventHandler(EventHandler):
     async def handle_event(self, event: Event):
         if event.name == "user_input" and event.content.startswith("~"):
             handle_command(event)
@@ -56,21 +56,9 @@ class GeneralEventHandler(EventHandler):
                     EventManager().dispatch_event(
                         Event("tool_result", json.dumps({"tool_name": finished_task_name, "result": result}))
                     )
-                elif tool_call.tool_name in SIMPLE_PLUGINS:
-                    EventManager().history.append(Event("tool_call", json.dumps(str(tool_call))))
-                    tool = SIMPLE_PLUGINS[tool_call.tool_name]
-                    is_async = inspect.iscoroutinefunction(tool)
-                    if is_async:
-                        await tool(**tool_call.arguments)
-                    else:
-                        result = tool(**tool_call.arguments)
-                        EventManager().dispatch_event(
-                            Event("tool_result", json.dumps({"call": str(tool_call), "result": result}))
-                        )
                 else:
-                    # Interactive plugin that requires the agent
-                    TaskManager().push_task(tool_call.tool_name)
-                    EventManager().dispatch_event(Event("tool_call", str(tool_call)))
+                    plugin = PluginRegistry().get(tool_call.tool_name)
+                    await plugin.async_call(**tool_call.arguments)
 
 
 async def ainput(string: str) -> str:
@@ -86,7 +74,7 @@ async def input_stream():
 
 async def main():
     event_manager = EventManager()
-    event_manager.add_handler(lambda ev: ev.name != "agent_response", GeneralEventHandler())
+    event_manager.add_handler(lambda ev: ev.name != "agent_response", MainEventHandler())
     event_manager.add_handler(lambda ev: True, PrintEventHandler())
 
     listener_task = asyncio.create_task(input_stream())

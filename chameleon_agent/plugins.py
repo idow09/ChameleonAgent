@@ -1,50 +1,42 @@
 import asyncio
-import json
 
-from chameleon_agent.events import EventManager, Event
-from chameleon_agent.plugin import plugin
+from chameleon_agent.plugin import make_plugin
+from chameleon_agent.task_manager import TaskManager
 
 
-@plugin
+@make_plugin("agent")
 def root_agent(query: str):
     """
     Root agent. Can do internet research, meeting preparation, simple question answering...
     :param query: user query
     """
-    pass
+    TaskManager().push_task("root_agent")
 
 
-@plugin
+@make_plugin("agent")
 def meeting_preparation(person: str, date: str):
     """
     Prepare the user for a meeting.
     :param person: person to meet
     :param date: date of the meeting
     """
-    pass
+    TaskManager().push_task("meeting_preparation")
 
 
-@plugin
+@make_plugin("slow")
 async def internet_research(query: str):
     """
     Do internet research.
     :param query: user query
     """
-    EventManager().dispatch_event(Event("tool_status", "searching the web... (this may take a while)"))
     await asyncio.sleep(3)
     if "population" in query:
-        result = "As of 2022, the estimated population of New York City is approximately 8.5 million people."
-        EventManager().dispatch_event(Event("tool_result", json.dumps({"call": "internet_research", "result": result})))
+        return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
     else:
-        EventManager().dispatch_event(
-            Event(
-                "tool_failed",
-                json.dumps({"call": "internet_research", "error": "Couldn't find the answer online, sorry!"}),
-            )
-        )
+        raise Exception("Couldn't find the answer online, sorry!")
 
 
-@plugin
+@make_plugin("fast")
 def simple_question_answering(query: str):
     """
     Answer simple questions.
@@ -55,7 +47,7 @@ def simple_question_answering(query: str):
     raise Exception("Couldn't find the answer online, sorry!")
 
 
-@plugin
+@make_plugin("fast")
 def generate_report(documents: str):
     """
     Generates a report.
@@ -64,7 +56,7 @@ def generate_report(documents: str):
     return "I've generated the report. Here it is: [https://www.example.com/doclib/report.pdf](https://www.example.com/doclib/report.pdf)"
 
 
-@plugin
+@make_plugin("fast")
 def finish(task_name: str, result: str):
     """
     Finishes a task
@@ -72,13 +64,6 @@ def finish(task_name: str, result: str):
     :param result: result of the task
     """
     pass
-
-
-SIMPLE_PLUGINS = {
-    "internet_research": internet_research,
-    "simple_question_answering": simple_question_answering,
-    "generate_report": generate_report,
-}
 
 
 def get_plugins(task):

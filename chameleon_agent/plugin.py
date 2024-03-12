@@ -1,12 +1,33 @@
 import asyncio
+import json
 import re
-from functools import wraps
-from typing import Callable, get_type_hints
+from enum import Enum
+from typing import Callable, get_type_hints, Literal
+
+from chameleon_agent.events import EventManager, Event
+from chameleon_agent.task_manager import TaskManager
+from chameleon_agent.utils import SingletonMeta
 
 
-class Plugin(Callable):
-    def as_openai_tool(self) -> dict:
-        raise NotImplementedError
+def parse_signature(func):
+    func_signature = get_type_hints(func)
+    arg_descriptions_dict = parse_docstring(func.__doc__ or "")
+    properties = {}
+    required = []
+    for arg, arg_type in func_signature.items():
+        if arg == "return":
+            continue
+
+        default = getattr(func.__defaults__, "index", lambda x: -1)(arg) != -1
+        type_str = python_type_to_json_type(arg_type)
+        prop = {"type": type_str, "description": arg_descriptions_dict.get(arg, "")}
+        properties[arg] = prop
+
+        if not default:
+            required.append(arg)
+    name = func.__name__
+    description = func.__doc__.split(":param ")[0].strip() if func.__doc__ else ""
+    return name, description, properties, required
 
 
 def parse_docstring(docstring: str) -> dict:
@@ -35,61 +56,93 @@ def python_type_to_json_type(python_type):
     return type_mapping.get(python_type, "unknown")
 
 
-def plugin(func: Callable) -> Plugin:
-    @wraps(func)
-    async def async_wrapper(*args, **kwargs):
-        return await func(*args, **kwargs)
+class PluginType(Enum):
+    FAST = "fast"
+    SLOW = "slow"
+    AGENT = "agent"
 
-    @wraps(func)
-    def wrapper(*args, **kwargs):
-        return func(*args, **kwargs)
 
-    def as_openai_tool() -> dict:
-        func_signature = get_type_hints(func)
-        arg_descriptions_dict = parse_docstring(func.__doc__ or "")
-        properties = {}
-        required = []
+class Plugin:
+    def __init__(
+        self,
+        func: Callable,
+        name: str,
+        description: str,
+        properties: dict,
+        required: list[str],
+        plugin_type: PluginType,
+    ):
+        self.func = func
+        self.name = name
+        self.description = description
+        self.properties = properties
+        self.required = required
+        self.plugin_type = plugin_type
 
-        for arg, arg_type in func_signature.items():
-            if arg == "return":
-                continue
+    async def async_call(self, *args, **kwargs) -> None:
+        if self.plugin_type == PluginType.AGENT:
+            TaskManager().push_task(self.name)
+            EventManager().dispatch_event(Event("agent_call", json.dumps({"agent_name": self.name})))
+            return
+        call_event = Event("tool_call", json.dumps({"tool_name": self.name, "args": args, "kwargs": kwargs}))
+        if self.plugin_type == PluginType.SLOW:
+            status_event = Event(
+                "tool_status", json.dumps({"tool_name": self.name, "status": "Running. This may take a while"})
+            )
+            EventManager().dispatch_events_batch([call_event, status_event])
+        try:
+            result = await self._async_call(args, kwargs)
+            result_event = Event("tool_result", json.dumps({"tool_name": self.name, "result": result}))
+        except Exception as e:
+            result_event = Event("tool_error", json.dumps({"tool_name": self.name, "error": str(e)}))
+        if self.plugin_type == PluginType.FAST:
+            EventManager().dispatch_events_batch([call_event, result_event])
+        else:
+            EventManager().dispatch_event(result_event)
 
-            default = getattr(func.__defaults__, "index", lambda x: -1)(arg) != -1
-            type_str = python_type_to_json_type(arg_type)
-            prop = {
-                "type": type_str if type_str != "int" else "integer",
-                "description": arg_descriptions_dict.get(arg, ""),
-            }
-            properties[arg] = prop
+    async def _async_call(self, args, kwargs):
+        if asyncio.iscoroutinefunction(self.func):
+            result = await self.func(*args, **kwargs)
+        else:
+            result = self.func(*args, **kwargs)
+        return result
 
-            if not default:
-                required.append(arg)
-
+    def as_openai_tool(self) -> dict:
         tool_format = {
             "type": "function",
             "function": {
-                "name": func.__name__,
-                "description": func.__doc__.split(":param ")[0].strip() if func.__doc__ else "",
-                "parameters": {"type": "object", "properties": properties, "required": required},
+                "name": self.name,
+                "description": self.description,
+                "parameters": {"type": "object", "properties": self.properties, "required": self.required},
             },
         }
         return tool_format
 
-    if asyncio.iscoroutinefunction(func):
-        async_wrapper.as_openai_tool = as_openai_tool
-        return async_wrapper
-    else:
-        wrapper.as_openai_tool = as_openai_tool
-        return wrapper
+
+class PluginRegistry(metaclass=SingletonMeta):
+    def __init__(self):
+        self.plugins = {}
+
+    def register(self, plugin: Plugin):
+        self.plugins[plugin.name] = plugin
+
+    def get(self, name: str) -> Plugin:
+        return self.plugins.get(name)
 
 
-# Example usage
+def make_plugin(plugin_type: Literal["fast", "slow", "agent"]):
+    def decorator(func: Callable):
+        name, description, properties, required = parse_signature(func)
+        plugin = Plugin(func, name, description, properties, required, PluginType(plugin_type))
+        PluginRegistry().register(plugin)
+        return plugin
+
+    return decorator
 
 
 if __name__ == "__main__":
-    import json
 
-    @plugin
+    @make_plugin("fast")
     def get_n_day_weather_forecast(location: str, format: str, num_days: int) -> str:
         """
         Get an N-day weather forecast
@@ -101,5 +154,20 @@ if __name__ == "__main__":
         """
         return "Sunny"
 
-    print(json.dumps(get_n_day_weather_forecast.as_openai_tool(), indent=4))
-    print(isinstance(get_n_day_weather_forecast, Plugin))
+    @make_plugin("fast")
+    async def async_get_n_day_weather_forecast(location: str, format: str, num_days: int) -> str:
+        """
+        Get an N-day weather forecast
+        :param location: The city and state, e.g. San Francisco, CA
+        :param format: The temperature unit to use. Infer this from the users location.
+                       Can be either 'celsius' or 'fahrenheit'.
+        :param num_days: The number of days to forecast
+        :return: weather forecast
+        """
+        return "Async Sunny hahaha"
+
+    for a_plugin in [get_n_day_weather_forecast, async_get_n_day_weather_forecast]:
+        print(f"{json.dumps(a_plugin.as_openai_tool(), indent=4)=}")
+        print(f"{isinstance(a_plugin, Plugin)=}")
+        print(f'{asyncio.run(a_plugin.async_call("San Francisco, CA", "celsius", 5))=}')
+        print("This ^ should be None since plugins communicate using the event manager")
