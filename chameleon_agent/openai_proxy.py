@@ -4,7 +4,6 @@ import functools
 import logging
 import threading
 import time
-
 from contextlib import contextmanager
 from contextvars import ContextVar
 from os import getenv
@@ -12,11 +11,9 @@ from typing import Any, Generator, Optional
 
 import backoff
 import openai
-from openai import OpenAI
-
-from perscache import Cache
 from dotenv import load_dotenv
-
+from openai import OpenAI, AsyncOpenAI
+from perscache import Cache
 
 load_dotenv("../.env.local")
 OPENAI_API_KEY = getenv("OPENAI_API_KEY")
@@ -30,8 +27,9 @@ logging.getLogger("perscache").setLevel(logging.ERROR)
 
 
 class OpenAIProxy:
-    def __init__(self, openai_module):
+    def __init__(self, openai_module, async_mode=False):
         self._module = openai_module
+        self.async_mode = async_mode
 
     def __getattr__(self, name):
         attr = getattr(self._module, name)
@@ -58,6 +56,7 @@ class OpenAIProxy:
             attr_cached_with_retry = backoff_wrapper(cache(attr))
 
             start_time = time.time()
+
             response = attr_cached_with_retry(*args, **kwargs)
             end_time = time.time()
             # print(f"API call {name} took {end_time - start_time:.2f}s")
@@ -68,7 +67,26 @@ class OpenAIProxy:
 
             return response
 
-        return wrapped
+        @functools.wraps(attr)
+        async def async_wrapped(*args, **kwargs):
+            attr_cached_with_retry = attr  # backoff_wrapper(cache(attr))
+
+            start_time = time.time()
+
+            response = await attr_cached_with_retry(*args, **kwargs)
+            end_time = time.time()
+            # print(f"API call {name} took {end_time - start_time:.2f}s")
+
+            tracker = openai_cost_tracker.get()
+            if tracker:
+                tracker.on_openai_response(response, end_time - start_time)
+
+            return response
+
+        if self.async_mode:
+            return async_wrapped
+        else:
+            return wrapped
 
 
 @contextmanager
@@ -307,6 +325,7 @@ class OpenAICostTracker:
 
 
 openai_chat = OpenAIProxy(OpenAI().chat.completions)
+openai_achat = OpenAIProxy(AsyncOpenAI().chat.completions, async_mode=True)
 
 
 def main():

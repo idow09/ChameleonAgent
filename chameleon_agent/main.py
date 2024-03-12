@@ -7,7 +7,7 @@ import sys
 from chameleon_agent.events import Event, EventHandler, EventManager, PrintEventHandler
 from chameleon_agent.llm import AgentResponse, call_llm
 from chameleon_agent.plugin import PluginRegistry
-from chameleon_agent.plugins import get_plugins
+from chameleon_agent.plugins_provider import get_plugins
 from chameleon_agent.prompts.prompt_provider import get_sys_msg
 from chameleon_agent.task_manager import TaskManager
 from chameleon_agent.utils import colorify
@@ -66,7 +66,12 @@ async def ainput(string: str) -> str:
     return await asyncio.to_thread(sys.stdin.readline)
 
 
-async def input_stream():
+async def input_stream(script: list[str] = None):
+    if script:
+        for line in script:
+            await asyncio.sleep(1)
+            EventManager().dispatch_event(Event("user_input", line))
+            await asyncio.sleep(1)
     while True:
         user_input = await ainput("")  # colorify("Enter user input: ", "light_green"))
         EventManager().dispatch_event(Event("user_input", user_input))
@@ -77,7 +82,13 @@ async def main():
     event_manager.add_handler(lambda ev: ev.name != "agent_response", MainEventHandler())
     event_manager.add_handler(lambda ev: True, PrintEventHandler())
 
-    listener_task = asyncio.create_task(input_stream())
+    script = [
+        "prepare me for my meeting with Daniel Gissin",
+        "yes it's 03/15/24",
+    ]
+
+    # listener_task = asyncio.create_task(input_stream(script=script))
+    listener_task = asyncio.create_task(input_stream(script=None))
     process_events_task = asyncio.create_task(event_manager.process_events_loop())
     await listener_task
     process_events_task.cancel()

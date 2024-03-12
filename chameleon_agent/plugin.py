@@ -82,7 +82,9 @@ class Plugin:
     async def async_call(self, *args, **kwargs) -> None:
         if self.plugin_type == PluginType.AGENT:
             TaskManager().push_task(self.name)
-            EventManager().dispatch_event(Event("agent_call", json.dumps({"agent_name": self.name})))
+            EventManager().dispatch_event(
+                Event("agent_call", json.dumps({"agent_name": self.name, "args": args, "kwargs": kwargs}))
+            )
             return
         call_event = Event("tool_call", json.dumps({"tool_name": self.name, "args": args, "kwargs": kwargs}))
         if self.plugin_type == PluginType.SLOW:

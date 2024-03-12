@@ -1,7 +1,9 @@
-import asyncio
+import json
+import random
 
 from chameleon_agent.plugin import make_plugin
 from chameleon_agent.task_manager import TaskManager
+from chameleon_agent.utils import fake_call_plugin
 
 
 @make_plugin("agent")
@@ -29,22 +31,24 @@ async def internet_research(query: str):
     Do internet research.
     :param query: user query
     """
-    await asyncio.sleep(3)
-    if "population" in query:
-        return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
+
+    if random.random() < 0.8:
+        return await fake_call_plugin(json.dumps(internet_research.as_openai_tool()), query=query)
     else:
         raise Exception("Couldn't find the answer online, sorry!")
 
 
 @make_plugin("fast")
-def simple_question_answering(query: str):
+async def simple_question_answering(query: str):
     """
-    Answer simple questions.
+    Answer simple questions. Has internet access.
+    Results always contains the sources as references in the end.
     :param query: user query
     """
-    if "population" in query:
-        return "As of 2022, the estimated population of New York City is approximately 8.5 million people."
-    raise Exception("Couldn't find the answer online, sorry!")
+    if random.random() < 0.8:
+        return await fake_call_plugin(json.dumps(simple_question_answering.as_openai_tool()), query=query)
+    else:
+        raise Exception("Couldn't find the answer online, sorry!")
 
 
 @make_plugin("fast")
@@ -64,14 +68,3 @@ def finish(task_name: str, result: str):
     :param result: result of the task
     """
     pass
-
-
-def get_plugins(task):
-    plugins = {
-        None: [root_agent],
-        "root_agent": [meeting_preparation, internet_research, simple_question_answering],
-        "meeting_preparation": [generate_report],
-    }[task]
-    if task is not None:
-        plugins.append(finish)
-    return plugins
