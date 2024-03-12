@@ -12,4 +12,4 @@ class SingletonMeta(type):
 
 
 def colorify(text, color):
-    return termcolor.colored(text, color)
+    return termcolor.colored(text, color, force_color=True)

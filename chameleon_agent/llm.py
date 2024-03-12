@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 
 from chameleon_agent.events import Event
 from chameleon_agent.openai_proxy import openai_chat
@@ -24,7 +24,7 @@ class ToolCall:
     arguments: dict
 
     def __str__(self):
-        return f"Call {self.tool_name} with: {json.dumps(self.arguments)}"
+        return json.dumps(asdict(self))
 
 
 def call_llm(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCall] | AgentResponse:
