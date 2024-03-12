@@ -17,20 +17,30 @@ class EventHandler:
 
 
 class EventManager(metaclass=SingletonMeta):
-    handlers: list[tuple[Callable, EventHandler]]
     history: list[Event]
+    handlers: list[tuple[Callable, EventHandler]]
+    event_queue: asyncio.Queue
 
     def __init__(self):
         self.history = []
         self.handlers = []
+        self.event_queue = asyncio.Queue()
 
     def add_handler(self, cond: Callable, handler: EventHandler):
         self.handlers.append((cond, handler))
 
-    async def dispatch_event(self, event: Event):
+    def dispatch_event(self, event: Event):
         self.history.append(event)
-        handlers_to_call = [handler for cond, handler in self.handlers if cond(event)]
-        await asyncio.gather(*(handler.handle_event(event) for handler in handlers_to_call))
+        self.event_queue.put_nowait(event)
+
+    async def get_event(self):
+        return await self.event_queue.get()
+
+    async def process_events_loop(self):
+        while True:
+            event = await self.get_event()
+            handlers_to_call = [handler for cond, handler in self.handlers if cond(event)]
+            asyncio.gather(*(handler.handle_event(event) for handler in handlers_to_call))
 
 
 class PrintEventHandler(EventHandler):

@@ -45,7 +45,7 @@ class GeneralEventHandler(EventHandler):
             return
         response = trigger_agent(event)
         if isinstance(response, AgentResponse):
-            await EventManager().dispatch_event(Event("agent_response", str(response)))
+            EventManager().dispatch_event(Event("agent_response", str(response)))
         else:
             for tool_call in response:
                 if tool_call.tool_name == "finish":
@@ -53,7 +53,7 @@ class GeneralEventHandler(EventHandler):
                     result = tool_call.arguments["result"]
                     # TaskManager()._tasks.remove(finished_task_name)
                     TaskManager().pop_task()
-                    await EventManager().dispatch_event(
+                    EventManager().dispatch_event(
                         Event("tool_result", json.dumps({"tool_name": finished_task_name, "result": result}))
                     )
                 elif tool_call.tool_name in SIMPLE_PLUGINS:
@@ -64,49 +64,36 @@ class GeneralEventHandler(EventHandler):
                         await tool(**tool_call.arguments)
                     else:
                         result = tool(**tool_call.arguments)
-                        await EventManager().dispatch_event(
+                        EventManager().dispatch_event(
                             Event("tool_result", json.dumps({"call": str(tool_call), "result": result}))
                         )
                 else:
                     # Interactive plugin that requires the agent
                     TaskManager().push_task(tool_call.tool_name)
-                    await EventManager().dispatch_event(Event("tool_call", str(tool_call)))
+                    EventManager().dispatch_event(Event("tool_call", str(tool_call)))
 
 
 async def ainput(string: str) -> str:
-    await asyncio.to_thread(sys.stdout.write, f"{string} ")
+    await asyncio.to_thread(sys.stdout.write, string)
     return await asyncio.to_thread(sys.stdin.readline)
 
 
 async def input_stream():
     while True:
-        user_input = await ainput(colorify("Enter user input: ", "light_green"))
-        await EventManager().dispatch_event(Event("user_input", user_input))
+        user_input = await ainput("")  # colorify("Enter user input: ", "light_green"))
+        EventManager().dispatch_event(Event("user_input", user_input))
 
 
 async def main():
     event_manager = EventManager()
     event_manager.add_handler(lambda ev: ev.name != "agent_response", GeneralEventHandler())
     event_manager.add_handler(lambda ev: True, PrintEventHandler())
-    script = iter(
-        [
-            "Hi there!",
-            "What is the current population of New York City?",
-            # "I want to prepare for a meeting with Daniel Gissin.",
-        ]
-    )
-    while True:
-        # user_input = next(script)
-        user_input = input(colorify("Enter user input: ", "light_green"))
-        await event_manager.dispatch_event(Event("user_input", user_input))
+
+    listener_task = asyncio.create_task(input_stream())
+    process_events_task = asyncio.create_task(event_manager.process_events_loop())
+    await listener_task
+    process_events_task.cancel()
 
 
 if __name__ == "__main__":
-    event_manager = EventManager()
-    event_manager.add_handler(lambda ev: ev.name != "agent_response", GeneralEventHandler())
-    event_manager.add_handler(lambda ev: True, PrintEventHandler())
-
-    try:
-        asyncio.get_event_loop().run_until_complete(asyncio.wait([input_stream()]))
-    except KeyboardInterrupt:
-        quit()
+    asyncio.run(main())
