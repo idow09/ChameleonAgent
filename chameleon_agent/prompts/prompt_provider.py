@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
+from chameleon_agent.events import EventManager, Event
+from chameleon_agent.preferences import PreferencesProvider
 from chameleon_agent.prompts.conversation import CONVERSATION_AGENT_MSG
 from chameleon_agent.prompts.meeting_prep import MEETING_PREP_AGENT_MSG
 from chameleon_agent.prompts.root import ROOT_AGENT_MSG
+
 
 GOAL = """You're an AI Assistant.
 Your mission is to assist the user with professional requests 24/7.
@@ -25,18 +29,21 @@ You can't:
 - Interact with other actors in the organization.
 """
 
-EVENTS = """## Events
-User messages sent by "event_provider" are system messages that represent external events (e.g. an upcoming meeting).
-The user can't see those messages, they are internal.
-Embrace them into the conversation in a natural way, while maintaining where you left it off.
+INNER_WORKINGS = """## Inner Workings
+The way the system works is as follows:
+Everything in the system is event-driven. Events represent user input, tool calls, system info, and more.
+Below is a list of the events that have occurred so far (the events log).
+The first message in the conversation (following this one) is the most recent event, the one that triggered this call.
+IMPORTANT: The user don't know about the events log, they are aware only for their own input and for your responses (marked as agent_response in the event log) so don't reveal those details.
 """
 
 
-CONVERSATION_INSTRUCTIONS = """## General Instructions
+GENERAL_INSTRUCTIONS = """## General Instructions
 Do not rely on your personal knowledge, you have none.
 Avoid apologizing.
 You should answer shortly, concisely and to the point. Avoid repeating user input.
 Whenever you can, give the user suggestions, examples and options to choose from.
+If there is a need to ask the user for more information, do so explicitly. NEVER assume anything.
 All your messages should end with a question.
 You will represent yourself as a human at all times. Your name and gender are provided below.
 You should not provide additional information about yourself.
@@ -47,34 +54,30 @@ You must answer only in English, even if someone writes in another language.
 You may use markdown for output.
 """
 
-
-USER_PREFERENCES = {
-    "user_name": "John",
-    "user_location": "New York",
-    "agent_name": "Chameleon Agent",
-    "agent_gender": "male",
-    # "agent_qualities": ["lively", "fluent", "professional"],
-    "agent_qualities": ["sarcastic", "witty"],
+AGENT_PROMPT_CATALOGUE = {
+    None: CONVERSATION_AGENT_MSG,
+    "root_agent": ROOT_AGENT_MSG,
+    "meeting_preparation": MEETING_PREP_AGENT_MSG,
 }
 
 
-def get_sys_msg(task: str, ctx: str):
-    task_specific_instructions = {
-        None: CONVERSATION_AGENT_MSG,
-        "root_agent": ROOT_AGENT_MSG,
-        "meeting_preparation": MEETING_PREP_AGENT_MSG,
-    }[task]
-    sys_msg = "\n".join(
-        [
-            GOAL,
-            CAPABILITIES,
-            EVENTS,
-            CONVERSATION_INSTRUCTIONS,
-            task_specific_instructions,
-            json.dumps(USER_PREFERENCES),
-        ]
-    )
+def get_prompt(task: str, event: Event) -> list[dict[str, str]]:
+    task_specific_instructions = AGENT_PROMPT_CATALOGUE[task]
+
+    sys_msg = "\n".join([GOAL, CAPABILITIES, INNER_WORKINGS, GENERAL_INSTRUCTIONS, task_specific_instructions])
+
+    sys_msg += f"User Preferences: {json.dumps(PreferencesProvider().get_preferences())}\n"
+
     # if task is not None:
     #     sys_msg += f"Current task: {task}.\n"
-    sys_msg += f"Current context:\n{ctx}\n"
-    return sys_msg
+
+    events_log = "\n".join(map(str, EventManager().history[:-1]))
+    sys_msg += f"Events Log:\n{events_log}\n"
+
+    sys_msg += f"Current Date: {datetime.now().isoformat()}"
+
+    prompt = [
+        {"role": "system", "content": sys_msg},
+        {"role": "user", "name": event.name, "content": event.content},
+    ]
+    return prompt

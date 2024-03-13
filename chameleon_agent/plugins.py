@@ -16,11 +16,13 @@ def root_agent(query: str):
 
 
 @make_plugin("agent")
-def meeting_preparation(person: str, date: str):
+def meeting_preparation(person: str, affiliation: str, date: str = None):
     """
     Prepare the user for a meeting.
+    Uses linkedin and internet research tools to find information about the person and their affiliation and then generates a report.
     :param person: person to meet
-    :param date: date of the meeting
+    :param affiliation: the person's affiliation
+    :param date: date of the meeting (optional)
     """
     TaskManager().push_task("meeting_preparation")
 
@@ -39,17 +41,29 @@ async def internet_research(query: str):
 
 
 @make_plugin("slow")
-async def linkedin(person: str, affiliation: str):
+async def linkedin_person(person: str):
     """
     Uses linkedin API to find information about a person.
     :param person: person to search
-    :param affiliation: the person's affiliation
     """
 
     if random.random() < 0.8:
-        return await fake_call_plugin(json.dumps(linkedin.as_openai_tool()), person=person, affiliation=affiliation)
+        return await fake_call_plugin(json.dumps(linkedin_person.as_openai_tool()), person=person)
     else:
         raise Exception("The person couldn't be found on LinkedIn, sorry!")
+
+
+@make_plugin("slow")
+async def linkedin_company(company: str):
+    """
+    Uses linkedin API to find information about a company.
+    :param company: company to search
+    """
+
+    if random.random() < 0.8:
+        return await fake_call_plugin(json.dumps(linkedin_company.as_openai_tool()), company=company)
+    else:
+        raise Exception("The company couldn't be found on LinkedIn, sorry!")
 
 
 @make_plugin("fast")

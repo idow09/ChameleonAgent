@@ -8,31 +8,35 @@ from chameleon_agent.events import Event, EventHandler, EventManager, PrintEvent
 from chameleon_agent.llm import AgentResponse, call_llm
 from chameleon_agent.plugin import PluginRegistry
 from chameleon_agent.plugins_provider import get_plugins
-from chameleon_agent.prompts.prompt_provider import get_sys_msg
+from chameleon_agent.preferences import PreferencesProvider
+from chameleon_agent.prompts.prompt_provider import get_prompt
 from chameleon_agent.task_manager import TaskManager
 from chameleon_agent.utils import colorify
 
-
-def get_context():
-    events = EventManager().history[:-1]
-    return "\n".join(map(str, events))
+FAKE_PREFERENCES = {
+    "user_name": "Ido Weiss",
+    "user_location": "Israel, Tel Aviv",
+    "agent_name": "Prof. Severus Snape",
+    "agent_gender": "male",
+    "agent_qualities": ["lively", "fluent", "professional"],
+    # "agent_qualities": ["sarcastic", "witty"],
+}
 
 
 def trigger_agent(event):
     task = TaskManager().current_task()
-    ctx = get_context()
-    sys_msg = get_sys_msg(task, ctx)
+    prompt = get_prompt(task, event)
     plugins = get_plugins(task)
-    response = call_llm(sys_msg, plugins, event)
+    response = call_llm(prompt, plugins)
     return response
 
 
 def handle_command(event):
     print(colorify("Command detected", "yellow"))
     command = event.content[1:]
-    if command == "context":
-        print(colorify("Context:", "yellow"))
-        print(get_context())
+    if command == "events_log":
+        print(colorify("Events Log:", "yellow"))
+        print(EventManager().history)
     else:
         print(colorify("Unknown command", "yellow"))
     EventManager().history.pop()
@@ -42,6 +46,8 @@ class MainEventHandler(EventHandler):
     async def handle_event(self, event: Event):
         if event.name == "user_input" and event.content.startswith("~"):
             handle_command(event)
+            return
+        if event.name == "fast_tool_call":
             return
         response = trigger_agent(event)
         if isinstance(response, AgentResponse):
@@ -78,6 +84,8 @@ async def input_stream(script: list[str] = None):
 
 
 async def main():
+    PreferencesProvider().set_preferences(FAKE_PREFERENCES)
+
     event_manager = EventManager()
     event_manager.add_handler(lambda ev: ev.name != "agent_response", MainEventHandler())
     event_manager.add_handler(lambda ev: True, PrintEventHandler())

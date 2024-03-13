@@ -27,11 +27,7 @@ class ToolCall:
         return json.dumps(asdict(self))
 
 
-def call_llm(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCall] | AgentResponse:
-    prompt = [
-        {"role": "system", "content": sys_msg},
-        {"role": "user", "name": event.name, "content": event.content},
-    ]
+def call_llm(prompt: list[dict[str, str]], plugins: list[Plugin]) -> list[ToolCall] | AgentResponse:
     llm_response = openai_chat.create(
         # model="gpt-3.5-turbo",
         model="gpt-4-0125-preview",
@@ -45,6 +41,9 @@ def call_llm(sys_msg: str, plugins: list[Plugin], event: Event) -> list[ToolCall
         flush=True,
     )
     if response_msg.tool_calls:
+        if len(response_msg.tool_calls) > 1:
+            _msg = f"Multiple ({len(response_msg.tool_calls)}) tool calls detected 🎉! {response_msg.tool_calls}"
+            print(colorify(_msg, "yellow"), flush=True)
         return [
             ToolCall(tool_call.function.name, json.loads(tool_call.function.arguments))
             for tool_call in response_msg.tool_calls

@@ -33,10 +33,6 @@ class EventManager(metaclass=SingletonMeta):
         self.history.append(event)
         self.event_queue.put_nowait(event)
 
-    def dispatch_events_batch(self, events: list[Event]):
-        self.history.extend(events)
-        self.event_queue.put_nowait(events[-1])
-
     async def get_event(self):
         return await self.event_queue.get()
 

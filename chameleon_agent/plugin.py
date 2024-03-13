@@ -2,7 +2,7 @@ import asyncio
 import json
 import re
 from enum import Enum
-from typing import Callable, get_type_hints, Literal
+from typing import Callable, get_type_hints, Literal, get_args, get_origin, Union
 
 from chameleon_agent.events import EventManager, Event
 from chameleon_agent.task_manager import TaskManager
@@ -14,12 +14,27 @@ def parse_signature(func):
     arg_descriptions_dict = parse_docstring(func.__doc__ or "")
     properties = {}
     required = []
+    defaults = (
+        {
+            k: v
+            for k, v in zip(
+                func.__code__.co_varnames[
+                    len(func.__code__.co_varnames) - (len(func.__defaults__) if func.__defaults__ else 0) :
+                ],
+                func.__defaults__,
+            )
+        }
+        if func.__defaults__
+        else {}
+    )
     for arg, arg_type in func_signature.items():
         if arg == "return":
             continue
 
-        default = getattr(func.__defaults__, "index", lambda x: -1)(arg) != -1
+        default = arg in defaults
         type_str = python_type_to_json_type(arg_type)
+        if type_str == "unknown":
+            raise ValueError(f"Unknown type {arg_type} for argument {arg} in function {func.__name__}")
         prop = {"type": type_str, "description": arg_descriptions_dict.get(arg, "")}
         properties[arg] = prop
 
@@ -44,6 +59,16 @@ def parse_docstring(docstring: str) -> dict:
 
 
 def python_type_to_json_type(python_type):
+    origin = get_origin(python_type)
+    if origin is Union:
+        # Assuming we're interested in the first type of Union that's not NoneType
+        non_none_types = [t for t in get_args(python_type) if t is not type(None)]
+        base_type = non_none_types[0] if non_none_types else None
+    elif origin is not None:
+        base_type = origin
+    else:
+        base_type = python_type
+
     type_mapping = {
         int: "integer",
         float: "number",
@@ -51,9 +76,9 @@ def python_type_to_json_type(python_type):
         bool: "boolean",
         list: "array",
         dict: "object",
-        None: "null",
+        type(None): "null",
     }
-    return type_mapping.get(python_type, "unknown")
+    return type_mapping.get(base_type, "unknown")
 
 
 class PluginType(Enum):
@@ -86,21 +111,20 @@ class Plugin:
                 Event("agent_call", json.dumps({"agent_name": self.name, "args": args, "kwargs": kwargs}))
             )
             return
-        call_event = Event("tool_call", json.dumps({"tool_name": self.name, "args": args, "kwargs": kwargs}))
+        event_name = "fast_tool_call" if self.plugin_type == PluginType.FAST else "tool_call"
+        call_event = Event(event_name, json.dumps({"tool_name": self.name, "args": args, "kwargs": kwargs}))
+        EventManager().dispatch_event(call_event)
         if self.plugin_type == PluginType.SLOW:
             status_event = Event(
-                "tool_status", json.dumps({"tool_name": self.name, "status": "Running. This may take a while"})
+                "tool_status", json.dumps({"tool_name": self.name, "status": "Running. This may take a while."})
             )
-            EventManager().dispatch_events_batch([call_event, status_event])
+            EventManager().dispatch_event(status_event)
         try:
             result = await self._async_call(args, kwargs)
             result_event = Event("tool_result", json.dumps({"tool_name": self.name, "result": result}))
         except Exception as e:
             result_event = Event("tool_error", json.dumps({"tool_name": self.name, "error": str(e)}))
-        if self.plugin_type == PluginType.FAST:
-            EventManager().dispatch_events_batch([call_event, result_event])
-        else:
-            EventManager().dispatch_event(result_event)
+        EventManager().dispatch_event(result_event)
 
     async def _async_call(self, args, kwargs):
         if asyncio.iscoroutinefunction(self.func):
