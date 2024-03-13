@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 
 from chameleon_agent.prompts.conversation import CONVERSATION_AGENT_MSG
+from chameleon_agent.prompts.meeting_prep import MEETING_PREP_AGENT_MSG
 from chameleon_agent.prompts.root import ROOT_AGENT_MSG
 
 GOAL = """You're an AI Assistant.
@@ -61,7 +62,7 @@ def get_sys_msg(task: str, ctx: str):
     task_specific_instructions = {
         None: CONVERSATION_AGENT_MSG,
         "root_agent": ROOT_AGENT_MSG,
-        "meeting_preparation": "You can prepare the user for a meeting. For now since it's a demo, just make up some details and then use the generate_report tool.\n",
+        "meeting_preparation": MEETING_PREP_AGENT_MSG,
     }[task]
     sys_msg = "\n".join(
         [

@@ -38,6 +38,20 @@ async def internet_research(query: str):
         raise Exception("Couldn't find the answer online, sorry!")
 
 
+@make_plugin("slow")
+async def linkedin(person: str, affiliation: str):
+    """
+    Uses linkedin API to find information about a person.
+    :param person: person to search
+    :param affiliation: the person's affiliation
+    """
+
+    if random.random() < 0.8:
+        return await fake_call_plugin(json.dumps(linkedin.as_openai_tool()), person=person, affiliation=affiliation)
+    else:
+        raise Exception("The person couldn't be found on LinkedIn, sorry!")
+
+
 @make_plugin("fast")
 async def simple_question_answering(query: str):
     """
