@@ -2,7 +2,7 @@ import asyncio
 
 import termcolor
 
-from chameleon_agent.openai_proxy import openai_chat, openai_achat
+from chameleon_agent.openai_proxy import openai_achat
 
 FAKER_GPT = """You are FakeGPT, your job is to fake calls to plugins.
 You will be given a plugin description and actual arguments it was called with,

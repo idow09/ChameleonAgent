@@ -4,8 +4,9 @@ import asyncio
 import json
 import sys
 
-from chameleon_agent.events import Event, EventHandler, EventManager, PrintEventHandler
+from chameleon_agent.events import Event, EventHandler, EventManager, PrintEventHandler, LogToFile
 from chameleon_agent.llm import AgentResponse, call_llm
+from chameleon_agent.ch_logging import log_agent_operation
 from chameleon_agent.plugin import PluginRegistry
 from chameleon_agent.plugins_provider import get_plugins
 from chameleon_agent.preferences import PreferencesProvider
@@ -23,11 +24,12 @@ FAKE_PREFERENCES = {
 }
 
 
-def trigger_agent(event):
+async def trigger_agent(event):
     task = TaskManager().current_task()
     prompt = get_prompt(task, event)
     plugins = get_plugins(task)
-    response = call_llm(prompt, plugins)
+    response = await call_llm(prompt, plugins)
+    await log_agent_operation(event, plugins, prompt, response, task)
     return response
 
 
@@ -52,11 +54,14 @@ class MainEventHandler(EventHandler):
             return
         if event.name == "fast_tool_call":
             return
-        response = trigger_agent(event)
+        response = await trigger_agent(event)
         if isinstance(response, AgentResponse):
             EventManager().dispatch_event(Event("agent_response", str(response)))
         else:
-            for tool_call in response:
+            # await asyncio.gather(
+            #     *(PluginRegistry().get(tool_call.tool_name).async_call(**tool_call.arguments) for tool_call in response)
+            # )
+            for tool_call in response.tool_calls:
                 if tool_call.tool_name == "finish":
                     finished_task_name = tool_call.arguments["task_name"]
                     result = tool_call.arguments["result"]
@@ -90,8 +95,9 @@ async def main():
     PreferencesProvider().set_preferences(FAKE_PREFERENCES)
 
     event_manager = EventManager()
-    event_manager.add_handler(lambda ev: ev.name != "agent_response", MainEventHandler())
-    event_manager.add_handler(lambda ev: True, PrintEventHandler())
+    event_manager.add_handler(MainEventHandler(), lambda ev: ev.name != "agent_response")
+    event_manager.add_handler(PrintEventHandler())
+    event_manager.add_handler(LogToFile())
 
     script = [
         "prepare me for my meeting with Daniel Gissin",

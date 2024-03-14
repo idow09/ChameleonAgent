@@ -1,7 +1,8 @@
 import asyncio
 from dataclasses import dataclass
-from typing import Callable
+from typing import Callable, Optional
 
+from chameleon_agent.ch_logging import log_event_to_file
 from chameleon_agent.utils import SingletonMeta, colorify
 
 
@@ -26,8 +27,8 @@ class EventManager(metaclass=SingletonMeta):
         self.handlers = []
         self.event_queue = asyncio.Queue()
 
-    def add_handler(self, cond: Callable, handler: EventHandler):
-        self.handlers.append((cond, handler))
+    def add_handler(self, handler: EventHandler, cond: Optional[Callable] = None):
+        self.handlers.append((cond or (lambda ev: True), handler))
 
     def dispatch_event(self, event: Event):
         self.history.append(event)
@@ -48,3 +49,8 @@ class PrintEventHandler(EventHandler):
         print(colorify(str(event), "magenta"), flush=True)
         if event.name == "agent_response":
             print(colorify(f"Agent response: {event.content}", "red"), flush=True)
+
+
+class LogToFile(EventHandler):
+    async def handle_event(self, event: Event):
+        await log_event_to_file(event)
