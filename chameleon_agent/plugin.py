@@ -2,7 +2,9 @@ import asyncio
 import json
 import re
 from enum import Enum
-from typing import Callable, get_type_hints, Literal, get_args, get_origin, Union
+from typing import Callable, get_type_hints, Literal
+
+from pydantic import TypeAdapter
 
 from chameleon_agent.events import EventManager, Event
 from chameleon_agent.task_manager import TaskManager
@@ -32,10 +34,8 @@ def parse_signature(func):
             continue
 
         default = arg in defaults
-        type_str = python_type_to_json_type(arg_type)
-        if type_str == "unknown":
-            raise ValueError(f"Unknown type {arg_type} for argument {arg} in function {func.__name__}")
-        prop = {"type": type_str, "description": arg_descriptions_dict.get(arg, "")}
+        prop = TypeAdapter(list[int]).json_schema()
+        prop["description"] = arg_descriptions_dict.get(arg, "")
         properties[arg] = prop
 
         if not default:
@@ -56,29 +56,6 @@ def parse_docstring(docstring: str) -> dict:
             description = " ".join(match.group(2).strip().split())
             arg_descriptions[match.group(1)] = description
     return arg_descriptions
-
-
-def python_type_to_json_type(python_type):
-    origin = get_origin(python_type)
-    if origin is Union:
-        # Assuming we're interested in the first type of Union that's not NoneType
-        non_none_types = [t for t in get_args(python_type) if t is not type(None)]
-        base_type = non_none_types[0] if non_none_types else None
-    elif origin is not None:
-        base_type = origin
-    else:
-        base_type = python_type
-
-    type_mapping = {
-        int: "integer",
-        float: "number",
-        str: "string",
-        bool: "boolean",
-        list: "array",
-        dict: "object",
-        type(None): "null",
-    }
-    return type_mapping.get(base_type, "unknown")
 
 
 class PluginType(Enum):

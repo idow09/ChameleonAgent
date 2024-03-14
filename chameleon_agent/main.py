@@ -33,8 +33,11 @@ def trigger_agent(event):
 
 def handle_command(event):
     print(colorify("Command detected", "yellow"))
-    command = event.content[1:]
-    if command == "events_log":
+    command = event.content[1:].strip()
+    if command == "exit":
+        print(colorify("Exiting...", "yellow"))
+        sys.exit(0)
+    elif command == "events_log":
         print(colorify("Events Log:", "yellow"))
         print(EventManager().history)
     else:

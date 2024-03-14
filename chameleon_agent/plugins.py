@@ -80,12 +80,15 @@ async def simple_question_answering(query: str):
 
 
 @make_plugin("fast")
-def generate_report(documents: str):
+def generate_report(sources: list[str]):
     """
-    Generates a report.
-    :param documents: list of documents to base the report on in a json format
+    Generates a report based solely on the sources.
+    The sources can be anything, from scraped webpages to emails, books, etc.
+    :param sources: list of sources to base the report on. Each individual source can have any format.
     """
-    return "I've generated the report. Here it is: [https://www.example.com/doclib/report.pdf](https://www.example.com/doclib/report.pdf)"
+    fake_id = random.randint(0, 1000000)
+    link = f"https://www.example.com/doclib/agent_reports/report_{fake_id:04d}.pdf"
+    return f"I've generated the report. Here it is: [{link}]({link})"
 
 
 @make_plugin("fast")
