@@ -1,3 +1,5 @@
+from typing import Optional
+
 from chameleon_agent.plugins import (
     root_agent,
     meeting_preparation,
@@ -10,13 +12,12 @@ from chameleon_agent.plugins import (
 )
 
 
-def get_plugins(task):
+def get_plugins(agent_name: str, tasks: Optional[dict]) -> list:
     plugins = {
         None: [root_agent],
         "root_agent": [meeting_preparation, internet_research, simple_question_answering],
         "meeting_preparation": [linkedin_person, linkedin_company, internet_research, generate_report],
-    }[task]
-    print([p.name for p in plugins])
-    if task is not None:
+    }[agent_name]
+    if tasks is not None:
         plugins.append(finish)
     return plugins

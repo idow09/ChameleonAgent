@@ -11,7 +11,7 @@ from chameleon_agent.plugin import PluginRegistry
 from chameleon_agent.plugins_provider import get_plugins
 from chameleon_agent.preferences import PreferencesProvider
 from chameleon_agent.prompts.prompt_provider import get_prompt
-from chameleon_agent.task_manager import TaskManager
+from chameleon_agent.state_manager import StateManager
 from chameleon_agent.utils import colorify
 
 FAKE_PREFERENCES = {
@@ -25,11 +25,12 @@ FAKE_PREFERENCES = {
 
 
 async def trigger_agent(event):
-    task = TaskManager().current_task()
-    prompt = get_prompt(task, event)
-    plugins = get_plugins(task)
+    tasks = StateManager().current_tasks
+    agent = StateManager().current_agent
+    prompt = get_prompt(agent, tasks, event)
+    plugins = get_plugins(agent, tasks)
     response = await call_llm(prompt, plugins)
-    await log_agent_operation(event, plugins, prompt, response, task)
+    await log_agent_operation(event, plugins, prompt, response, tasks)
     return response
 
 
@@ -62,17 +63,8 @@ class MainEventHandler(EventHandler):
             #     *(PluginRegistry().get(tool_call.tool_name).async_call(**tool_call.arguments) for tool_call in response)
             # )
             for tool_call in response.tool_calls:
-                if tool_call.tool_name == "finish":
-                    finished_task_name = tool_call.arguments["task_name"]
-                    result = tool_call.arguments["result"]
-                    # TaskManager()._tasks.remove(finished_task_name)
-                    TaskManager().pop_task()
-                    EventManager().dispatch_event(
-                        Event("tool_result", json.dumps({"tool_name": finished_task_name, "result": result}))
-                    )
-                else:
-                    plugin = PluginRegistry().get(tool_call.tool_name)
-                    await plugin.async_call(**tool_call.arguments)
+                plugin = PluginRegistry().get(tool_call.tool_name)
+                await plugin.async_call(**tool_call.arguments)
 
 
 async def ainput(string: str) -> str:

@@ -7,7 +7,7 @@ from typing import Callable, get_type_hints, Literal
 from pydantic import TypeAdapter
 
 from chameleon_agent.events import EventManager, Event
-from chameleon_agent.task_manager import TaskManager
+from chameleon_agent.state_manager import StateManager
 from chameleon_agent.utils import SingletonMeta
 
 
@@ -83,7 +83,8 @@ class Plugin:
 
     async def async_call(self, *args, **kwargs) -> None:
         if self.plugin_type == PluginType.AGENT:
-            TaskManager().push_task(self.name)
+            StateManager().switch_agent(self.name)
+            await self._async_call(args, kwargs)
             EventManager().dispatch_event(
                 Event("agent_call", json.dumps({"agent_name": self.name, "args": args, "kwargs": kwargs}))
             )

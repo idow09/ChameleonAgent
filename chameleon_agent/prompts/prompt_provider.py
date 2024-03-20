@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from typing import Optional
 
 from chameleon_agent.events import EventManager, Event
 from chameleon_agent.preferences import PreferencesProvider
@@ -61,15 +62,15 @@ AGENT_PROMPT_CATALOGUE = {
 }
 
 
-def get_prompt(task: str, event: Event) -> list[dict[str, str]]:
-    task_specific_instructions = AGENT_PROMPT_CATALOGUE[task]
+def get_prompt(agent_name: str, tasks: Optional[dict], event: Event) -> list[dict[str, str]]:
+    task_specific_instructions = AGENT_PROMPT_CATALOGUE[agent_name]
 
     sys_msg = "\n".join([GOAL, CAPABILITIES, INNER_WORKINGS, GENERAL_INSTRUCTIONS, task_specific_instructions])
 
     sys_msg += f"User Preferences: {json.dumps(PreferencesProvider().get_preferences())}\n"
 
-    # if task is not None:
-    #     sys_msg += f"Current task: {task}.\n"
+    if tasks is not None:
+        sys_msg += f"Current tasks:\n{json.dumps(tasks)}.\n"
 
     events_log = "\n".join(map(str, EventManager().history[:-1]))
     sys_msg += f"Events Log:\n{events_log}\n"
