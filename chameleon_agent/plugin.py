@@ -34,7 +34,7 @@ def parse_signature(func):
             continue
 
         default = arg in defaults
-        prop = TypeAdapter(list[int]).json_schema()
+        prop = TypeAdapter(arg_type).json_schema()
         prop["description"] = arg_descriptions_dict.get(arg, "")
         properties[arg] = prop
 
