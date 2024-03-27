@@ -89,8 +89,7 @@ class Plugin:
                 Event("agent_call", json.dumps({"agent_name": self.name, "args": args, "kwargs": kwargs}))
             )
             return
-        event_name = "fast_tool_call" if self.plugin_type == PluginType.FAST else "tool_call"
-        call_event = Event(event_name, json.dumps({"tool_name": self.name, "args": args, "kwargs": kwargs}))
+        call_event = Event("tool_call", json.dumps({"tool_name": self.name, "args": args, "kwargs": kwargs}))
         EventManager().dispatch_event(call_event)
         if self.plugin_type == PluginType.SLOW:
             status_event = Event(
@@ -101,7 +100,7 @@ class Plugin:
             result = await self._async_call(args, kwargs)
             result_event = Event("tool_result", json.dumps({"tool_name": self.name, "result": result}))
         except Exception as e:
-            result_event = Event("tool_error", json.dumps({"tool_name": self.name, "error": str(e)}))
+            result_event = Event("tool_error", json.dumps({"tool_name": self.name, "error": repr(e)}))
         EventManager().dispatch_event(result_event)
 
     async def _async_call(self, args, kwargs):

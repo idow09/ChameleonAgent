@@ -53,7 +53,8 @@ class MainEventHandler(EventHandler):
         if event.name == "user_input" and event.content.startswith("~"):
             handle_command(event)
             return
-        if event.name == "fast_tool_call":
+        if event.name == "tool_call":
+            # waiting for tool, nothing to do
             return
         response = await trigger_agent(event)
         if isinstance(response, AgentResponse):

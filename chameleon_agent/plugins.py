@@ -100,4 +100,4 @@ def finish(task_id: str, result: str):
     """
     StateManager().pop_task(task_id)
     StateManager().reset_agent()
-    EventManager().dispatch_event(Event("finished_task", json.dumps({"task_id": task_id, "result": result})))
+    return result

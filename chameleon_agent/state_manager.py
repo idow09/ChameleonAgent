@@ -18,7 +18,6 @@ class StateManager(metaclass=SingletonMeta):
         self.current_tasks[uuid.uuid4().hex[:6]] = task
 
     def pop_task(self, task_id: str):
-        self.current_tasks.pop(task_id)
         return self.current_tasks.pop(task_id)
 
     def switch_agent(self, agent: str):
