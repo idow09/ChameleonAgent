@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import sys
 
 from chameleon_agent.events import Event, EventHandler, EventManager, PrintEventHandler, LogToFile

@@ -1,19 +1,21 @@
 import json
 import random
 
-from chameleon_agent.events import EventManager, Event
 from chameleon_agent.plugin import make_plugin
 from chameleon_agent.state_manager import StateManager
 from chameleon_agent.utils import fake_call_plugin
 
 
 @make_plugin("agent")
-def root_agent(query: str):
+def root_agent(task: str):
     """
-    Root agent. Can do internet research, meeting preparation, simple question answering...
-    :param query: user query
+    Root agent. Can do internet research, meeting preparation, simple question answering, and more...
+    :param task: a decontextualized user task.
+    It's important to phrase the task in a way that the agent can understand and execute it without extra context.
+    DO: "prepare for a meeting with John Doe from Google on 2022-12-31"
+    DON'T: "prepare for the meeting we discussed"
     """
-    StateManager().push_task(query)
+    StateManager().push_task(task)
 
 
 @make_plugin("agent")
@@ -30,7 +32,9 @@ def meeting_preparation(person: str, affiliation: str, date: str = None):
 @make_plugin("slow")
 async def internet_research(query: str):
     """
-    Do internet research.
+    Do internet research on a specific subject.
+    This tool is not for general internet access, only for research on broad general known subjects.
+    (e.g. don't use this for meeting preparations)
     :param query: user query
     """
 
@@ -92,12 +96,10 @@ def generate_report(sources: list[str]):
 
 
 @make_plugin("fast")
-def finish(task_id: str, result: str):
+def finish(task_id: str):
     """
     Finishes a task
     :param task_id: the id of the task that was finished (only a single task)
-    :param result: result of the task
     """
     StateManager().pop_task(task_id)
     StateManager().reset_agent()
-    return result

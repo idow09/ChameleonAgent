@@ -33,9 +33,23 @@ You can't:
 INNER_WORKINGS = """## Inner Workings
 The way the system works is as follows:
 Everything in the system is event-driven. Events represent user input, tool calls, system info, and more.
-Below is a list of the events that have occurred so far (the events log).
-The first message in the conversation (following this one) is the most recent event, the one that triggered this call.
-IMPORTANT: The user don't know about the events log, they are aware only for their own input and for your responses (marked as agent_response in the event log) so don't reveal those details.
+Below you will find the the "Events Log": a list of the events that have occurred so far (except for the current one).
+Each time, you are triggered by an event. The event that triggered you appears as the user message (named appropriately, i.e. user_input, tool_result, etc.).
+You have two options for your response:
+1. You can respond directly to the user. Use this option when:
+    * You can answer the user's query based on the conversation history and the available context.
+    * You need to ask the user for more information.
+2. You can call a tool to perform a specific task.
+    * Use this option when you need to perform a task that requires specific skills, access to the internet, etc.
+> IMPORTANT: The user don't know about the inner workings, they are aware only for their own input and for your responses (marked as agent_response in the events log) so don't reveal those details.
+"""
+
+TASKS_MANAGEMENT = """## Tasks Management
+Whenever there are tasks to be done, they will be listed under the "Current Tasks" section.
+This is useful for example when several steps are needed to complete a task.
+For example, if you receive a tool_result event but there is an open task that requires further information, you might want to call yet more tools before reporting back to the user.
+Whenever you believe a task is completed, you should use the finish tool first and only then report back to the user.
+(Don't be tempted to report back to the user before finishing the task! Otherwise the task will stay open and you might get confused)
 """
 
 
@@ -65,17 +79,17 @@ AGENT_PROMPT_CATALOGUE = {
 def get_prompt(agent_name: str, tasks: Optional[dict], event: Event) -> list[dict[str, str]]:
     task_specific_instructions = AGENT_PROMPT_CATALOGUE[agent_name]
 
-    sys_msg = "\n".join([GOAL, CAPABILITIES, INNER_WORKINGS, GENERAL_INSTRUCTIONS, task_specific_instructions])
+    sys_msg = "\n".join([GOAL, CAPABILITIES, INNER_WORKINGS, TASKS_MANAGEMENT, GENERAL_INSTRUCTIONS, task_specific_instructions])
 
-    sys_msg += f"User Preferences: {json.dumps(PreferencesProvider().get_preferences())}\n"
+    sys_msg += f"## User Preferences\n{json.dumps(PreferencesProvider().get_preferences())}\n"
 
     if tasks is not None:
-        sys_msg += f"Current tasks:\n{json.dumps(tasks)}.\n"
+        sys_msg += f"## Current Tasks\n{json.dumps(tasks)}.\n"
 
     events_log = "\n".join(map(str, EventManager().history[:-1]))
-    sys_msg += f"Events Log:\n{events_log}\n"
+    sys_msg += f"## Events Log\n{events_log}\n"
 
-    sys_msg += f"Current Date: {datetime.now().isoformat()}"
+    sys_msg += f"## Current Time\n{datetime.now().isoformat()}"
 
     prompt = [
         {"role": "system", "content": sys_msg},
