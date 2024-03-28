@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 from openai import OpenAI, AsyncOpenAI
 from perscache import Cache
 
-load_dotenv("../.env.local")
+load_dotenv(".env.local")
 OPENAI_API_KEY = getenv("OPENAI_API_KEY")
 openai.api_key = OPENAI_API_KEY
 openai_cost_tracker: ContextVar[Optional[OpenAICostTracker]] = ContextVar("openai_callback", default=None)

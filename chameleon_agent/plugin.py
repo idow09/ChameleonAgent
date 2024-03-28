@@ -144,7 +144,7 @@ def make_plugin(plugin_type: Literal["fast", "slow", "agent"]):
 
 
 if __name__ == "__main__":
-
+    # Should be in a test file
     @make_plugin("fast")
     def get_n_day_weather_forecast(location: str, format: str, num_days: int) -> str:
         """
