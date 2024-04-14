@@ -11,7 +11,7 @@ from chameleon_agent.prompts.meeting_prep import MEETING_PREP_AGENT_MSG
 from chameleon_agent.prompts.root import ROOT_AGENT_MSG
 
 
-GOAL = """You're an AI Assistant.
+GOAL = """# You're an AI Assistant.
 Your mission is to assist the user with professional requests 24/7.
 """
 
@@ -79,7 +79,9 @@ AGENT_PROMPT_CATALOGUE = {
 def get_prompt(agent_name: str, tasks: Optional[dict], event: Event) -> list[dict[str, str]]:
     task_specific_instructions = AGENT_PROMPT_CATALOGUE[agent_name]
 
-    sys_msg = "\n".join([GOAL, CAPABILITIES, INNER_WORKINGS, TASKS_MANAGEMENT, GENERAL_INSTRUCTIONS, task_specific_instructions])
+    sys_msg = "\n".join(
+        [GOAL, CAPABILITIES, INNER_WORKINGS, TASKS_MANAGEMENT, GENERAL_INSTRUCTIONS, task_specific_instructions]
+    )
 
     sys_msg += f"## User Preferences\n{json.dumps(PreferencesProvider().get_preferences())}\n"
 

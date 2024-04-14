@@ -1,13 +1,16 @@
 import asyncio
+import random
 
 import termcolor
 
+from chameleon_agent.ch_logging import log_faker
 from chameleon_agent.openai_proxy import openai_achat
 
 FAKER_GPT = """You are FakeGPT, your job is to fake calls to plugins.
 You will be given a plugin description and actual arguments it was called with,
 and you will return a fake response that best mimics the real plugin's response.
-Try to be realistic, don't reply with long answers as you are often used to, unless it makes sense for the plugin (e.g. a plugin called "generate_report")."""
+Try to be realistic, don't reply with long answers as you are often used to, unless it makes sense for the plugin (e.g. a plugin called "generate_report").
+Don't mimic errors, always return a valid response."""
 
 
 class SingletonMeta(type):
@@ -25,9 +28,12 @@ def colorify(text, color):
 
 
 async def fake_call_plugin(plugin_description: str, *args, **kwargs):
+    if random.random() >= 0.9:
+        await asyncio.sleep(random.randint(1, 3))
+        raise Exception("Couldn't find the answer online, sorry!")
+
     faker_response = await openai_achat.create(
-        # model="gpt-3.5-turbo",
-        model="gpt-4-0125-preview",
+        model="gpt-4-turbo",
         messages=[
             {
                 "role": "system",
@@ -40,8 +46,9 @@ async def fake_call_plugin(plugin_description: str, *args, **kwargs):
         ],
         tool_choice=None,
     )
-    print(colorify(f"FakeGPT: {faker_response.choices[0].message.content}", "light_green"), flush=True)
-    return faker_response.choices[0].message.content
+    fake_result = faker_response.choices[0].message.content
+    await log_faker(fake_result)
+    return fake_result
 
 
 if __name__ == "__main__":

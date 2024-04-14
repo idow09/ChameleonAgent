@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import sys
 
-from chameleon_agent.events import Event, EventHandler, EventManager, PrintEventHandler, LogToFile
+from chameleon_agent.events import Event, EventHandler, EventManager, AgentResponsePrinter, LogToFile
 from chameleon_agent.llm import AgentResponse, call_llm
 from chameleon_agent.ch_logging import log_agent_operation
 from chameleon_agent.plugin import PluginRegistry
@@ -88,7 +88,7 @@ async def main():
 
     event_manager = EventManager()
     event_manager.add_handler(MainEventHandler(), lambda ev: ev.name != "agent_response")
-    event_manager.add_handler(PrintEventHandler())
+    event_manager.add_handler(AgentResponsePrinter())
     event_manager.add_handler(LogToFile())
 
     script = [

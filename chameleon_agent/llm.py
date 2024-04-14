@@ -35,14 +35,12 @@ class MultipleToolsCall:
 
 async def call_llm(prompt: list[dict[str, str]], plugins: list[Plugin]) -> ToolCall | MultipleToolsCall | AgentResponse:
     llm_response = await openai_achat.create(
-        # model="gpt-3.5-turbo",
-        model="gpt-4-0125-preview",
+        model="gpt-4-turbo",
         messages=prompt,
         tools=[plugin.as_openai_tool() for plugin in plugins],
         tool_choice="auto",
     )
     response_msg = llm_response.choices[0].message
-    print(colorify(f"LLM call: {response_msg}", "light_grey"), flush=True)
     if response_msg.tool_calls:
         if len(response_msg.tool_calls) > 1:
             _msg = f"Multiple ({len(response_msg.tool_calls)}) tool calls detected 🎉! {response_msg.tool_calls}"

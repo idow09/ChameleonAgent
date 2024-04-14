@@ -31,6 +31,7 @@ The principles that guide this design are:
 * Always contextualized (the events log has it all)
 
 ## Challenges
+* Timing is not ideal (arch planning happened already), Setup time
 * Less predictable, harder to eval (inherent to the dynamic nature)
 * Tools are simple python functions, might not benefit a lot from the framework (pro & con)
 * Might be hard to debug (but so far so good)

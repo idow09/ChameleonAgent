@@ -38,10 +38,7 @@ async def internet_research(query: str):
     :param query: user query
     """
 
-    if random.random() < 0.9:
-        return await fake_call_plugin(json.dumps(internet_research.as_openai_tool()), query=query)
-    else:
-        raise Exception("Couldn't find the answer online, sorry!")
+    return await fake_call_plugin(json.dumps(internet_research.as_openai_tool()), query=query)
 
 
 @make_plugin("slow")
@@ -51,10 +48,7 @@ async def linkedin_person(person: str):
     :param person: person to search
     """
 
-    if random.random() < 0.9:
-        return await fake_call_plugin(json.dumps(linkedin_person.as_openai_tool()), person=person)
-    else:
-        raise Exception("The person couldn't be found on LinkedIn, sorry!")
+    return await fake_call_plugin(json.dumps(linkedin_person.as_openai_tool()), person=person)
 
 
 @make_plugin("slow")
@@ -64,10 +58,7 @@ async def linkedin_company(company: str):
     :param company: company to search
     """
 
-    if random.random() < 0.9:
-        return await fake_call_plugin(json.dumps(linkedin_company.as_openai_tool()), company=company)
-    else:
-        raise Exception("The company couldn't be found on LinkedIn, sorry!")
+    return await fake_call_plugin(json.dumps(linkedin_company.as_openai_tool()), company=company)
 
 
 @make_plugin("fast")
@@ -77,10 +68,7 @@ async def simple_question_answering(query: str):
     Results always contains the sources as references in the end.
     :param query: user query
     """
-    if random.random() < 0.9:
-        return await fake_call_plugin(json.dumps(simple_question_answering.as_openai_tool()), query=query)
-    else:
-        raise Exception("Couldn't find the answer online, sorry!")
+    return await fake_call_plugin(json.dumps(simple_question_answering.as_openai_tool()), query=query)
 
 
 @make_plugin("fast")
@@ -98,7 +86,7 @@ def generate_report(sources: list[str]):
 @make_plugin("fast")
 def finish(task_id: str):
     """
-    Finishes a task
+    Finishes a task. Use this tool when a task is done. Don't pass the result of the task here, only the task id.
     :param task_id: the id of the task that was finished (only a single task)
     """
     StateManager().pop_task(task_id)

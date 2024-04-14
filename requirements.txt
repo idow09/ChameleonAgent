@@ -7,3 +7,5 @@ pydantic
 aiofiles
 streamlit
 pandas
+tiktoken
+streamlit-autorefresh

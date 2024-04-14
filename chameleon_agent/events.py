@@ -44,9 +44,8 @@ class EventManager(metaclass=SingletonMeta):
             asyncio.gather(*(handler.handle_event(event) for handler in handlers_to_call))
 
 
-class PrintEventHandler(EventHandler):
+class AgentResponsePrinter(EventHandler):
     async def handle_event(self, event: Event):
-        print(colorify(str(event), "magenta"), flush=True)
         if event.name == "agent_response":
             print(colorify(f"Agent response: {event.content}", "red"), flush=True)
 

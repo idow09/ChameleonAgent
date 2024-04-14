@@ -1,11 +1,28 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import asdict
 from datetime import datetime
+from pathlib import Path
 
 import aiofiles
+
+ROOT_LOGS_DIR = Path("logs")
+
+
+async def log_event_to_file(event):
+    async with aiofiles.open(ROOT_LOGS_DIR / "events.jsonl", "a") as f:
+        await f.write(json.dumps(asdict(event)) + "\n")
+
+
+async def log_faker(fake_result: str):
+    async with aiofiles.open(ROOT_LOGS_DIR / "faker.jsonl", "a") as f:
+        await f.write(json.dumps({"fake_result": fake_result}) + "\n")
+
+
+def log_state(state):
+    with open(ROOT_LOGS_DIR / "state.jsonl", "a") as f:
+        f.write(json.dumps(asdict(state)) + "\n")
 
 
 async def log_agent_operation(event, plugins, prompt, response, task):
@@ -16,17 +33,10 @@ async def log_agent_operation(event, plugins, prompt, response, task):
         "plugins": [p.name for p in plugins],
         "response": asdict(response),
     }
-    async with aiofiles.open("../logs/llm_calls.jsonl", "a") as f:
+    async with aiofiles.open(ROOT_LOGS_DIR / "llm_calls.jsonl", "a") as f:
         await f.write(json.dumps(log_record) + "\n")
 
 
-async def log_event_to_file(event):
-    async with aiofiles.open("../logs/events.jsonl", "a") as f:
-        await f.write(json.dumps(asdict(event)) + "\n")
-
-
-os.makedirs("../logs", exist_ok=True)
-
-
-with open("../logs/events.jsonl", "a") as f:
+ROOT_LOGS_DIR.mkdir(exist_ok=True)
+with open(ROOT_LOGS_DIR / "events.jsonl", "a") as f:
     f.write(f"""{{"name": "new_session", "content": "time: {datetime.now().isoformat()}"}}\n""")
