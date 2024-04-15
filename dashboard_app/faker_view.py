@@ -1,9 +1,9 @@
-from pathlib import Path
-
 import pandas as pd
 import streamlit as st
 
-FAKER_LOG_PATH = Path("logs/faker.jsonl")
+from chameleon_agent.constants import ROOT_LOGS_DIR
+
+FAKER_LOG_PATH = ROOT_LOGS_DIR / "faker.jsonl"
 
 
 def st_write_faker():

@@ -1,11 +1,10 @@
-from pathlib import Path
-
 import pandas as pd
 import streamlit as st
 
+from chameleon_agent.constants import ROOT_LOGS_DIR
 from dashboard_app.events_view import EVENT_COLORS
 
-LLM_LOG_PATH = Path("logs/llm_calls.jsonl")
+LLM_LOG_PATH = ROOT_LOGS_DIR / "llm_calls.jsonl"
 
 
 def st_write_llm_calls():

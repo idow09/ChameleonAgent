@@ -79,7 +79,7 @@ async def input_stream(script: list[str] = None):
             EventManager().dispatch_event(Event("user_input", line))
             await asyncio.sleep(1)
     while True:
-        user_input = await ainput("")  # colorify("Enter user input: ", "light_green"))
+        user_input = await ainput("")
         EventManager().dispatch_event(Event("user_input", user_input))
 
 

@@ -1,7 +1,7 @@
-from pathlib import Path
-
 import pandas as pd
 import streamlit as st
+
+from chameleon_agent.constants import ROOT_LOGS_DIR
 
 # supported colors: blue, green, orange, red, violet, gray/grey, rainbow
 EVENT_COLORS = {
@@ -13,7 +13,7 @@ EVENT_COLORS = {
     "tool_status": "blue",
     "tool_result": "orange",
 }
-EVENTS_LOG_PATH = Path("logs/events.jsonl")
+EVENTS_LOG_PATH = ROOT_LOGS_DIR / "events.jsonl"
 
 
 def st_write_events():

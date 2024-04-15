@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, asdict
 
+from chameleon_agent.constants import OPENAI_MODEL_NAME
 from chameleon_agent.openai_proxy import openai_achat
 from chameleon_agent.plugin import Plugin
 from chameleon_agent.utils import colorify
@@ -35,7 +36,7 @@ class MultipleToolsCall:
 
 async def call_llm(prompt: list[dict[str, str]], plugins: list[Plugin]) -> ToolCall | MultipleToolsCall | AgentResponse:
     llm_response = await openai_achat.create(
-        model="gpt-4-turbo",
+        model=OPENAI_MODEL_NAME,
         messages=prompt,
         tools=[plugin.as_openai_tool() for plugin in plugins],
         tool_choice="auto",

@@ -3,11 +3,10 @@ from __future__ import annotations
 import json
 from dataclasses import asdict
 from datetime import datetime
-from pathlib import Path
 
 import aiofiles
 
-ROOT_LOGS_DIR = Path("logs")
+from chameleon_agent.constants import ROOT_LOGS_DIR
 
 
 async def log_event_to_file(event):
