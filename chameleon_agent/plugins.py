@@ -91,3 +91,4 @@ def finish(task_id: str):
     """
     StateManager().pop_task(task_id)
     StateManager().reset_agent()
+    return "OK"

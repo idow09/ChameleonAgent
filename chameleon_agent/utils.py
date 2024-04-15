@@ -1,4 +1,5 @@
 import asyncio
+import json
 import random
 
 import termcolor
@@ -10,6 +11,7 @@ FAKER_GPT = """You are FakeGPT, your job is to fake calls to plugins.
 You will be given a plugin description and actual arguments it was called with,
 and you will return a fake response that best mimics the real plugin's response.
 Try to be realistic, don't reply with long answers as you are often used to, unless it makes sense for the plugin (e.g. a plugin called "generate_report").
+In case extra instructions are given, follow them.
 Don't mimic errors, always return a valid response."""
 
 
@@ -27,10 +29,10 @@ def colorify(text, color):
     return termcolor.colored(text, color, force_color=True)
 
 
-async def fake_call_plugin(plugin_description: str, *args, **kwargs):
+async def fake_call_plugin(plugin_description: str, extra_instructions: str = None, *args, **kwargs):
     if random.random() >= 0.9:
         await asyncio.sleep(random.randint(1, 3))
-        raise Exception("Couldn't find the answer online, sorry!")
+        raise Exception("There was an unknown error. Please try again later.")
 
     faker_response = await openai_achat.create(
         model="gpt-4-turbo",
@@ -41,7 +43,14 @@ async def fake_call_plugin(plugin_description: str, *args, **kwargs):
             },
             {
                 "role": "user",
-                "content": f"{{'plugin_description': {plugin_description}, 'args': {args}, 'kwargs': {kwargs}}}",
+                "content": json.dumps(
+                    {
+                        "plugin_description": plugin_description,
+                        "extra_instructions": extra_instructions,
+                        "args": args,
+                        "kwargs": kwargs,
+                    }
+                ),
             },
         ],
         tool_choice=None,
