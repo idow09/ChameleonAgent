@@ -5,12 +5,13 @@ from chameleon_agent.constants import ROOT_LOGS_DIR
 
 # supported colors: blue, green, orange, red, violet, gray/grey, rainbow
 EVENT_COLORS = {
-    "new_session": "gray",
+    # "new_session": "gray",
     "user_input": "green",
     "agent_response": "rainbow",
-    "agent_call": "red",
+    "agent_call": "blue",
     "tool_call": "violet",
-    "tool_status": "blue",
+    "tool_error": "red",
+    "tool_status": "gray",
     "tool_result": "orange",
 }
 EVENTS_LOG_PATH = ROOT_LOGS_DIR / "events.jsonl"
