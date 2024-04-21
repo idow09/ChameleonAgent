@@ -85,16 +85,18 @@ def get_prompt(agent_name: str, tasks: Optional[dict], event: Event) -> list[dic
 
     sys_msg += f"## User Preferences\n{json.dumps(PreferencesProvider().get_preferences())}\n"
 
-    if tasks is not None:
-        sys_msg += f"## Current Tasks\n{json.dumps(tasks)}.\n"
-
     events_log = "\n".join(map(str, EventManager().history[:-1]))
     sys_msg += f"## Events Log\n{events_log}\n"
 
     sys_msg += f"## Current Time\n{datetime.now().isoformat()}"
 
-    prompt = [
-        {"role": "system", "content": sys_msg},
-        {"role": "user", "name": event.name, "content": event.content},
-    ]
+    prompt = [{"role": "system", "content": sys_msg}]
+
+    # Current Tasks
+    if tasks is not None:
+        prompt.append({"role": "system", "name": "current_tasks", "content": json.dumps(tasks)})
+
+    # Current Event
+    prompt.append({"role": "user", "name": event.name, "content": event.content})
+
     return prompt
