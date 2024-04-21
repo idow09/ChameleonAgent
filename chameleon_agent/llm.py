@@ -1,12 +1,21 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass, asdict
 
-from chameleon_agent.constants import OPENAI_MODEL_NAME
-from chameleon_agent.openai_proxy import openai_achat
+from openai import AsyncOpenAI
+from portkey_ai import createHeaders
+
+from chameleon_agent.constants import MODEL_NAME, MODEL_PROVIDER, API_KEY_ENV_VAR_NAME
 from chameleon_agent.plugin import Plugin
 from chameleon_agent.utils import colorify
+
+gateway = AsyncOpenAI(
+    api_key=os.getenv(API_KEY_ENV_VAR_NAME),
+    base_url="http://localhost:8787/v1",
+    default_headers=createHeaders(provider=MODEL_PROVIDER),
+)
 
 
 @dataclass
@@ -35,11 +44,12 @@ class MultipleToolsCall:
 
 
 async def call_llm(prompt: list[dict[str, str]], plugins: list[Plugin]) -> ToolCall | MultipleToolsCall | AgentResponse:
-    llm_response = await openai_achat.create(
-        model=OPENAI_MODEL_NAME,
+    llm_response = await gateway.chat.completions.create(
+        model=MODEL_NAME,
         messages=prompt,
         tools=[plugin.as_openai_tool() for plugin in plugins],
         tool_choice="auto",
+        max_tokens=4096,
     )
     response_msg = llm_response.choices[0].message
     if response_msg.tool_calls:

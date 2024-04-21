@@ -10,8 +10,9 @@ The principles that guide this design are:
 
 ## How to use
 1. Install the dependencies: `pip install -r requirements.txt`
-2. Run the agent with `python -m chameleon_agent.main`
-3. (Optional) Run the dashboard with `streamlit run dashboard_app/app.py`
+2. Start the gateway with `npx @portkey-ai/gateway`
+3. Run the agent with `python -m chameleon_agent.main`
+4. (Optional) Run the dashboard with `streamlit run dashboard_app/app.py`
 
 ## Strengths
 * Multi actor by design: LLM can easily navigate through tool-uses, (multiple) users, system information, etc.
