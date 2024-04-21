@@ -12,7 +12,7 @@ from chameleon_agent.plugins import (
 )
 
 
-def get_plugins(agent_name: str, tasks: Optional[dict]) -> list:
+def get_plugins(agent_name: Optional[str], tasks: Optional[dict]) -> list:
     plugins = {
         None: [root_agent],
         "root_agent": [meeting_preparation, internet_research, simple_question_answering],

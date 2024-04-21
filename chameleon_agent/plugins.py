@@ -1,3 +1,4 @@
+import asyncio
 import json
 import random
 
@@ -39,6 +40,38 @@ async def internet_research(query: str):
     """
 
     return await fake_call_plugin(json.dumps(internet_research.as_openai_tool()), query=query)
+
+
+@make_plugin("fast")
+async def peek_upcoming_events():
+    """
+    Fetches the upcoming events from the user's calendar.
+    Returns a JSON string with a list of events, each with event type and the event payload.
+    """
+    return (
+        '[{"event_type": "meeting", "event_payload": {"title": "Weekly Sync", "time": "2023-10-05T09:00:00Z", '
+        '"location": "Conference Room A", "participants": ["Alice", "Bob", "Charlie"]}}, {"event_type": '
+        '"webinar", "event_payload": {"title": "Tech Trends 2023", "time": "2023-10-07T16:00:00Z", "speaker": '
+        '"Dr. Tech Love", "platform": "Zoom"}}, {"event_type": "birthday", "event_payload": {"name": "Alice", '
+        '"date": "2023-10-09", "location": "City Park", "note": "Surprise party!"}}]'
+    )
+    # return await fake_call_plugin(
+    #     json.dumps(peek_upcoming_events.as_openai_tool()),
+    #     extra_instructions="Return a meeting event. Include 2 made up participants in the meeting. Make up real sounding names, not 'John Doe'",
+    # )
+
+
+@make_plugin("fast")
+async def ask_participant(name: str, question: str):
+    """
+    Asks a question to a participant of a meeting. The result is a response from the participant.
+    :param name: name of the participant
+    :param question: question to ask
+    :return: response from the participant
+    """
+    await asyncio.sleep(random.randint(5, 10))
+    response = await fake_call_plugin(json.dumps(ask_participant.as_openai_tool()), question=question)
+    return f"{name} says: {response}"
 
 
 @make_plugin("slow")
