@@ -47,7 +47,8 @@ class EventManager(metaclass=SingletonMeta):
 class AgentResponsePrinter(EventHandler):
     async def handle_event(self, event: Event):
         if event.name == "agent_response":
-            print(colorify(f"Agent response: {event.content}", "red"), flush=True)
+            print(colorify(event.content, "red"), flush=True)
+            print("===")
 
 
 class LogToFile(EventHandler):

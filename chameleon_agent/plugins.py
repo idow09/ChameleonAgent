@@ -28,6 +28,13 @@ def meeting_preparation(person: str, affiliation: str, date: str = None):
     :param affiliation: the person's affiliation
     :param date: date of the meeting (optional)
     """
+    StateManager().load_plan(
+        [
+            "Find information about the person",
+            "Find information about the affiliation",
+            "Generate a report",
+        ]
+    )
 
 
 @make_plugin("slow")
@@ -113,7 +120,7 @@ def generate_report(sources: list[str]):
     """
     fake_id = random.randint(0, 1000000)
     link = f"https://www.example.com/doclib/agent_reports/report_{fake_id:04d}.pdf"
-    return f"I've generated the report. Here it is: [{link}]({link})"
+    return f"The report is ready at: [{link}]({link})"
 
 
 @make_plugin("fast")
@@ -124,4 +131,13 @@ def finish(task_id: str):
     """
     StateManager().pop_task(task_id)
     StateManager().reset_agent()
+    return "OK"
+
+
+@make_plugin("fast")
+def next_step():
+    """
+    Moves to the next step in the current plan. Use this when you consider the current step done, in order to move to the next one.
+    """
+    StateManager().next_step()
     return "OK"

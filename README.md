@@ -38,12 +38,13 @@ The principles that guide this design are:
 * Might be hard to debug (but so far so good)
 
 ## To Do
-* [ ] Improve UI
-  * [ ] Separate processes for conversation and main loop
-    * [ ] Main loop that logs everything (as it is now)
-    * [ ] Conversation takes user input and logs only agent responses (to the user)
+* [x] Improve UI
+  * [x] Went on a different path: console is conversation, logging to files, dashboard shows all kinds of logs and stuff
+  * [ ] ~~Separate processes for conversation and main loop~~
+    * [ ] ~~Main loop that logs everything (as it is now)~~
+    * [ ] ~~Conversation takes user input and logs only agent responses (to the user)~~
       * This may start as a console app, evolve to a streamlit app, and maybe even a telegram bot
-  * [ ] Redesign the streamlit dashboard (it sucks badly)
+  * [ ] ~~Redesign the streamlit dashboard (it sucks badly)~~
 * [ ] Make some real tools (instead of faking everything)
   * [ ] SQA
   * [ ] Some integration (e.g. calendar)
@@ -52,7 +53,7 @@ The principles that guide this design are:
 * [ ] An LLM based listener that handles changes of state
   * [ ] Preferences listener
 * [ ] Improve the state management
-  * [ ] Handle multiple tasks
-  * [ ] Introduce plans (imagine a multistep program with a pointer to the current step)
+  * [x] Handle multiple tasks
+  * [x] Introduce plans (imagine a multistep program with a pointer to the current step)
 * [ ] Showcase collaboration feature
 * [ ] Showcase user negotiation

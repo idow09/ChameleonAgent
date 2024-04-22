@@ -9,7 +9,7 @@ from chameleon_agent.preferences import PreferencesProvider
 from chameleon_agent.prompts.conversation import CONVERSATION_AGENT_MSG
 from chameleon_agent.prompts.meeting_prep import MEETING_PREP_AGENT_MSG
 from chameleon_agent.prompts.root import ROOT_AGENT_MSG
-
+from chameleon_agent.state_manager import Plan
 
 GOAL = """# You're an AI Assistant.
 Your mission is to assist the user with professional requests 24/7.
@@ -76,7 +76,7 @@ AGENT_PROMPT_CATALOGUE = {
 }
 
 
-def get_prompt(agent_name: str, tasks: Optional[dict], event: Event) -> list[dict[str, str]]:
+def get_prompt(agent_name: str, tasks: Optional[dict], plan: Optional[Plan], event: Event) -> list[dict[str, str]]:
     task_specific_instructions = AGENT_PROMPT_CATALOGUE[agent_name]
 
     sys_msg = "\n".join(
@@ -88,12 +88,28 @@ def get_prompt(agent_name: str, tasks: Optional[dict], event: Event) -> list[dic
     events_log = "\n".join(map(str, EventManager().history[:-1]))
     sys_msg += f"## Events Log\n{events_log}\n"
 
+    # Current Plan
+    if plan is not None:
+        sys_msg += f"""## Plan
+You are currently following a plan. The current step is marked with arrows.
+When done with a step, use the next_step tool. Don't report back to the user before finishing the plan, unless you need to ask for more information.
+Don't try to execute multiple steps in parallel, the system is not designed for that.
+### Current Plan
+"""
+        ci = plan.current_step
+        modified_steps = [(f"{i+1}. --> {s} <--" if i == ci else f"{i+1}. {s}") for i, s in enumerate(plan.steps)]
+        sys_msg += "\n".join(modified_steps)
+        sys_msg += "\n"
+        sys_msg += f"### Current Step\nStep: {ci+1}\n\n{plan.steps[ci]}\n"
+        if ci == len(plan.steps) - 1:
+            sys_msg += "This is the last step! When done, don't forget to use next_step tool to finish the plan."
+
     sys_msg += f"## Current Time\n{datetime.now().isoformat()}"
 
     prompt = [{"role": "system", "content": sys_msg}]
 
     # Current Tasks
-    if tasks is not None:
+    if tasks is not None and plan is None:  # Don't show tasks when a plan is active
         prompt.append({"role": "system", "name": "current_tasks", "content": json.dumps(tasks)})
 
     # Current Event

@@ -9,8 +9,15 @@ from chameleon_agent.utils import SingletonMeta
 
 
 @dataclass
+class Plan:
+    steps: list[str]
+    current_step: int
+
+
+@dataclass
 class State:
     tasks: dict[str, str]
+    plan: Optional[Plan]
     agent: Optional[str]
 
 
@@ -18,11 +25,15 @@ class StateManager(metaclass=SingletonMeta):
     state: State
 
     def __init__(self):
-        self.state = State({}, None)
+        self.state = State({}, None, None)
 
     @property
     def current_tasks(self):
         return self.state.tasks
+
+    @property
+    def current_plan(self):
+        return self.state.plan
 
     @property
     def current_agent(self):
@@ -42,6 +53,20 @@ class StateManager(metaclass=SingletonMeta):
 
     def reset_agent(self):
         self.change_state(replace(self.state, agent=None))
+
+    def load_plan(self, plan: list[str]):
+        self.change_state(replace(self.state, plan=Plan(steps=plan, current_step=0)))
+
+    def next_step(self):
+        if self.state.plan is None:
+            raise ValueError("No plan loaded")
+        plan = self.state.plan
+        if plan.current_step + 1 < len(plan.steps):
+            self.change_state(replace(self.state, plan=replace(plan, current_step=plan.current_step + 1)))
+        elif plan.current_step + 1 == len(plan.steps):
+            self.change_state(replace(self.state, plan=None))
+        else:
+            raise ValueError("Plan already completed")  # Shouldn't happen
 
     def change_state(self, new_state):
         self.state = new_state

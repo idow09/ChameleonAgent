@@ -11,7 +11,7 @@ STATE_LOG_PATH = ROOT_LOGS_DIR / "state.jsonl"
 
 def load_last_state(path: Path) -> dict:
     if not path.exists():
-        return {"tasks": {}, "agent": None}
+        return {"tasks": {}, "plan": {}, "agent": None}
 
     with path.open("rb") as file:
         file.seek(-2, 2)  # Go to the second last byte.
@@ -23,8 +23,32 @@ def load_last_state(path: Path) -> dict:
 
 def st_write_state():
     state = load_last_state(STATE_LOG_PATH)
-    # Show current agent and tasks
+    write_agent(state["agent"])
+    st.divider()
+    if plan := state["plan"]:
+        write_plan(plan)
+    else:
+        st.subheader("No Plan Loaded")
+    st.divider()
+    write_tasks(state["tasks"])
+
+
+def write_agent(agent):
     st.subheader(f"Current Agent:")
-    st.subheader(f":rainbow[{state['agent']}]")
+    st.subheader(f":rainbow[{agent}]")
+
+
+def write_plan(plan):
+    steps = plan["steps"]
+    ci = plan["current_step"]
+    st.subheader("Current Plan:")
+    for i, step in enumerate(steps):
+        if i == ci:
+            st.write(f":green[{i+1}. {step}]")
+        else:
+            st.write(f"{i+1}. {step}")
+
+
+def write_tasks(tasks):
     st.subheader("Current Tasks:")
-    st.write(pd.DataFrame(state["tasks"].items(), columns=["TaskID", "Task"]))
+    st.write(pd.DataFrame(tasks.items(), columns=["TaskID", "Task"]))

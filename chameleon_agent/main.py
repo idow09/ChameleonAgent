@@ -25,9 +25,10 @@ FAKE_PREFERENCES = {
 
 async def trigger_agent(event):
     tasks = StateManager().current_tasks
+    plan = StateManager().current_plan
     agent = StateManager().current_agent
-    prompt = get_prompt(agent, tasks, event)
-    plugins = get_plugins(agent, tasks)
+    prompt = get_prompt(agent, tasks, plan, event)
+    plugins = get_plugins(agent, tasks, plan, event)
     response = await call_llm(prompt, plugins)
     await log_agent_operation(event, plugins, prompt, response, tasks)
     return response
