@@ -90,19 +90,7 @@ def get_prompt(agent_name: str, tasks: Optional[dict], plan: Optional[Plan], eve
 
     # Current Plan
     if plan is not None:
-        sys_msg += f"""## Plan
-You are currently following a plan. The current step is marked with arrows.
-When done with a step, use the next_step tool. Don't report back to the user before finishing the plan, unless you need to ask for more information.
-Don't try to execute multiple steps in parallel, the system is not designed for that.
-### Current Plan
-"""
-        ci = plan.current_step
-        modified_steps = [(f"{i+1}. --> {s} <--" if i == ci else f"{i+1}. {s}") for i, s in enumerate(plan.steps)]
-        sys_msg += "\n".join(modified_steps)
-        sys_msg += "\n"
-        sys_msg += f"### Current Step\nStep: {ci+1}\n\n{plan.steps[ci]}\n"
-        if ci == len(plan.steps) - 1:
-            sys_msg += "This is the last step! When done, don't forget to use next_step tool to finish the plan."
+        sys_msg += add_plan_section(plan)
 
     sys_msg += f"## Current Time\n{datetime.now().isoformat()}"
 
@@ -116,3 +104,20 @@ Don't try to execute multiple steps in parallel, the system is not designed for 
     prompt.append({"role": "user", "name": event.name, "content": event.content})
 
     return prompt
+
+
+def add_plan_section(plan: Plan):
+    plan_section = f"""## Plan
+You are currently following a plan. The current step is marked with arrows.
+When done with a step, use the next_step tool. Don't report back to the user before finishing the plan, unless you need to ask for more information.
+Don't try to execute multiple steps in parallel, the system is not designed for that.
+### Current Plan
+"""
+    ci = plan.current_step
+    modified_steps = [(f"{i + 1}. --> {s} <--" if i == ci else f"{i + 1}. {s}") for i, s in enumerate(plan.steps)]
+    plan_section += "\n".join(modified_steps)
+    plan_section += "\n"
+    plan_section += f"### Current Step\nStep: {ci + 1}\n\n{plan.steps[ci]}\n"
+    if ci == len(plan.steps) - 1:
+        plan_section += "This is the last step! When done, don't forget to use next_step tool to finish the plan."
+    return plan_section
