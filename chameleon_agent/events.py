@@ -48,7 +48,7 @@ class AgentResponsePrinter(EventHandler):
     async def handle_event(self, event: Event):
         if event.name == "agent_response":
             print(colorify(event.content, "red"), flush=True)
-            print("===")
+            print(colorify("***", "yellow"), flush=True)
 
 
 class LogToFile(EventHandler):
